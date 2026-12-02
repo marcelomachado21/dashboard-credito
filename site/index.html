@@ -1035,7 +1035,7 @@ function faixaRisco() {
   const k = (lbl, key, dec, upBad, sub) => { const v = ji?.[key], d = dl(key), c = d == null ? "flat" : Math.abs(d) <= 0.005 ? "flat" : (d > 0) === upBad ? "down" : "up";
     return kpiBox(lbl, v == null ? "sem dado" : nf(v, dec), v == null ? "" : "%", d == null ? (sub || "") : `${arrow(d)}${sgn(d, 2, " p.p.")} em 12 meses`, c, `${nE}: ${F?.[key] == null ? "—" : nf(F[key], dec) + "%"} · ${ym(t)} · IF.data`); };
   return faixaInst({ i: ji, contra: rEsc(rs.esc).nome, falta: ji ? "" : "fora do IF.data nesta data", kpis: ji ? `<div class="kpis">
-    ${kpiBox("Carteira do IF.data", biCart(ji.cart ?? ji.cartc), "", "base dos indicadores de risco", "flat", `${ym(t)} · IF.data, rel. 16`)}
+    ${kpiBox("Carteira bruta (IF.data)", biCart(ji.cart ?? ji.cartc), "", "base dos indicadores de risco", "flat", `${ym(t)} · IF.data, rel. 16`)}
     ${k("Inadimplência > 90 dias", "inad", 2, true)}${k("Ativos problemáticos (estágio 3)", "ap", 2, true)}
     ${k("Provisão sobre a carteira", "prov", 2, false, ji.cob == null ? "" : `cobertura ${nf(ji.cob, 0)}%`)}${k("Índice de Basileia", "basil", 1, false)}</div>` : "" });
 }
@@ -1705,7 +1705,7 @@ function safraDaInst(i) {             // soma as linhas do SICOR da instituiçã
    anos sempre entre o mesmo mês (junho contra junho). Lucro de 12 meses = os dois últimos semestres. */
 let H = null, Herr = "", carregandoH = false;
 function carregaH() { if (carregandoH) return; carregandoH = true; carregar("historico").then(d => { H = d; render(); }).catch(e => { Herr = e.message; render(); }); }
-const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira do IF.data", "val", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
+const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira bruta (IF.data)", "val", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
   ["lucro", "Lucro ou sobras em 12 meses", "res", "alto"], ["roe", "ROE em 12 meses", "pct", "alto"], ["roa", "ROA em 12 meses", "pct", "alto"], ["solidez", "Índice de solidez (PL / ativo)", "pct", "alto"],
   ["basil", "Índice de Basileia", "pct", "alto"], ["credcapt", "Carteira sobre captações", "pct", "neutro"]];
 function hSerie(o, k) {                  // série do indicador, alinhada com H.meta.datas (null onde falta dado)
@@ -1775,7 +1775,7 @@ function blocoPosicoes(i) {          // posição no Brasil, no estado, no siste
   const univ = P.inst.filter(x => x.tipo === i.tipo && H.inst[x.id] && (coop || !/cooperativa|central|confedera/i.test(x.nome)));
   const SISN = Object.fromEntries(SIS.map(z => [z[0], z[1]]));
   const G = coop ? [["Brasil", () => true], [UFN[i.uf] || i.uf, x => x.uf === i.uf], [SISN[i.sistema] || null, x => x.sistema === i.sistema], [i.central ? rNome(i.central) : null, x => x.central === i.central]].filter(g => g[0]) : [["Bancos (conglomerados)", () => true]];
-  const IND = [["at", "Ativo total"], ["cart", "Carteira do IF.data"], ["capt", "Captações"], ["pl", "Patrimônio líquido"], ["lucro", "Lucro ou sobras em 12 meses"]];
+  const IND = [["at", "Ativo total"], ["cart", "Carteira bruta (IF.data)"], ["capt", "Captações"], ["pl", "Patrimônio líquido"], ["lucro", "Lucro ou sobras em 12 meses"]];
   const val = new Map(IND.map(([k]) => [k, new Map(univ.map(x => [x.id, hSerie(H.inst[x.id], k)[last]]))]));
   const pos = (k, f) => { const M = val.get(k), v = M.get(i.id); if (v == null) return "—"; const l = univ.filter(f).map(x => M.get(x.id)).filter(x => x != null); return `<b>${l.filter(x => x > v).length + 1}ª</b> <small>de ${l.length}</small>`; };
   return block(`Posições · ${esc(i.curto)}`, `${ym(H.meta.ref)} · ${coop ? "entre as cooperativas singulares" : "entre os conglomerados bancários"} · 1ª = maior`,
@@ -2061,7 +2061,10 @@ const lastP = (a) => a && a.length ? a[a.length - 1] : null;
 const at12 = (a, d) => a ? a.find(x => x.d === backM(d, 12)) : null;
 const kpiBox = (lbl, val, unit, chg, cl, foot, bru = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}<small>${unit}</small></div><div class="chg ${cl}">${chg}</div>${bru ? `<div class="bru">${bru}</div>` : ""}<div class="src">${foot}</div></div>`;
 // valor bruto (antes da perda esperada), do IF.data relatório 2, no último trimestre publicado: o balancete mensal das cooperativas não traz a perda esperada
-const linBru = (o, k, t) => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"]; return v == null ? "" : `Bruto ${biCart(v)} · perda esperada ${biCart(pe)} · ${ym(t)}, IF.data`; };
+// mostra a conta fechada na mesma data (líquido + perda esperada = bruto), com duas casas, para não parecer que o bruto ignora a perda esperada
+const bi2 = (v) => v == null ? "—" : v >= 1000 ? `R$ ${nf(v / 1000, 2)} tri` : v >= 1 ? `R$ ${nf(v, 2)} bi` : `R$ ${nf(v * 1000, 0)} mi`;
+const linBru = (o, k, t) => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"], l = v != null && pe != null ? v - pe : null; if (v == null) return "";
+  return `Em ${ym(t)} (IF.data): líquido ${l == null ? "—" : bi2(l)} + perda esperada ${bi2(pe)} = bruto ${bi2(v)}`; };
 const GR_C = [["agregado", "Agregados"], ["conglomerado", "Conglomerados"], ["sistema", "Cooperativas por sistema"], ["mg", "Minas"], ["banco", "Bancos"]];
 const CMP2 = ["sfn", "bancos", "coop", "cong_sicoob", "cong_sicredi", "sicoob_mg", "crediminas", "cecremge", "bb", "itau", "bradesco", "caixa", "santander", "digitais"];
 const chipsEsc = (escopos, attr, sel) => GR_C.map(([g, nm]) => `<div class="fgroup"><span class="flabel">${nm}</span>${escopos.filter(e => e.grupo === g).map(e =>
