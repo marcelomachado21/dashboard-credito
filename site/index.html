@@ -520,7 +520,7 @@ function safraInst() {
     fundir(D, { serie: { [pid]: d.serie }, comp: cv(d.comp), cortes: cc(d.cortes),
       per: Object.fromEntries(Object.entries(d.per || {}).map(([k, P]) => [k, { comp: cv(P.comp), cortes: cc(P.cortes) }])) });
     const rows = D.inst.filter(x => idSicor(x.tipo, x.cnpj, x.cong) === SI.id), i0 = rows.length ? listaUnica(rows, () => SI.id, x => sum4(x.BR?.[SA()]?.a || [0, 0, 0, 0]))[0] : null;
-    SI.esc = { id: pid, nome: i0?.curto || INOME || SI.id, cor: i0 ? instCor(i0) : "#00AE9D", grupo: "inst" };
+    SI.esc = { id: pid, nome: i0?.curto || INOME || SI.id, cor: !rows.length ? "#00AE9D" : rows[0].cong === "sicoob" || rows[0].sistema === "sicoob" ? "#00AE9D" : rows[0].cong === "sicredi" || rows[0].sistema === "sicredi" ? "#3FA110" : instCor(rows[0]), grupo: "inst" };
     SI.D = D;
   }
   return SI.st;
@@ -734,13 +734,14 @@ function kpis() {
     ${k("Valor médio por operação", nf(tk, 0), " mil", `${arrow(pct(tk, tkp))}${sgn(pct(tk, tkp))} contra R$ ${nf(tkp, 0)} mil`, "flat", `${ref} · R$ mil${st.fin === "all" ? "" : " · valor da finalidade ÷ todas as operações"}`)}
     ${st.esc === "sfn" ? (() => { const u = ufLocal() !== "BR" && comp("sfn", ufLocal()) ? ufLocal() : "MG", cu = comp("sfn", u), cb = comp("sfn", "BR");
         return k(`Participação de ${u} no Brasil`, nf(val(cu.a) / val(cb.a) * 100, 1), "%", `${sgn(val(cu.a) / val(cb.a) * 100 - val(cu.p) / val(cb.p) * 100, 1, " p.p.")} sobre ${pontoTxt()}`, "flat", `${ref} · local da operação · ${src}`); })()
-      : k(`Participação no SFN · ${geoNome()}`, nf(share, 1), "%", `${arrow(share - shareP)}${sgn(share - shareP, 1, " p.p.")} sobre ${nf(shareP, 1)}%`, cls(share - shareP), `${ref} · contra ${pontoTxt()} · ${src}`)}
+      : k(`Participação no SFN · ${geoNome()}`, nf(share, share < 1 ? 2 : 1), "%", `${arrow(share - shareP)}${sgn(share - shareP, share < 1 ? 2 : 1, " p.p.")} sobre ${nf(shareP, share < 1 ? 2 : 1)}%`, cls(share - shareP), `${ref} · contra ${pontoTxt()} · ${src}`)}
     ${k(st.per === "safra" ? `Safra ${safraLbl(s - 1)} fechada` : `${perI()[1]} de ${safraLbl(s - 1)} fechado`, tot >= 1000 ? nf(tot / 1000, 1) : nf(tot, 0), tot >= 1000 ? " bi" : " mi", `${sgn(pct(tot, tot2))} sobre ${safraLbl(s - 2)}`, cls(pct(tot, tot2)), `${st.per === "safra" ? `jul/${String(s - 2).slice(2)} a jun/${String(s - 1).slice(2)}` : `${perMes()} de ${safraLbl(s - 1)}`} · ${src}`)}
   </div>`;
 }
 function curva() {
   const e = escopo(st.esc), s = S(), c = cor(e.cor), kr = kRef();
-  const acum = (rows, upto) => { let t = 0; return rows.map((r, i) => i > upto ? null : (t += val(r)) / 1000); };
+  const tot = (x) => (ser(st.esc, st.geo, x) || []).reduce((t, r) => t + val(r), 0), emMi = Math.max(tot(s), tot(s - 1), tot(s - 2)) < 1000, dv = emMi ? 1 : 1000;   // instituição pequena: R$ milhões
+  const acum = (rows, upto) => { let t = 0; return rows.map((r, i) => i > upto ? null : (t += val(r)) / dv); };
   const L = [
     ser(st.esc, st.geo, s - 2) ? { name: safraLbl(s - 2), v: acum(ser(st.esc, st.geo, s - 2), 11), c: css("--faint"), w: 1.4, dash: "2 4" } : null,
     { name: safraLbl(s - 1), v: acum(ser(st.esc, st.geo, s - 1), 11), c: css("--grafite-2"), w: 1.8, dash: "6 4" },
@@ -755,8 +756,8 @@ function curva() {
   return `<div class="grid2">` +
     block("Acumulado da safra, mês a mês", tit,
       legend(Lf.map(l => ({ name: `Safra ${l.name}`, c: l.c, dash: !!l.dash }))) +
-      lineChart(Lf, { fmt: v => nf(v, v < 10 ? 1 : 0), label: "Acumulado da safra em R$ bilhões", note: k => cur() && k >= kr - 1 && k <= kr ? "mês em consolidação" : "" }),
-      `R$ bilhões, valor contratado acumulado desde julho · ${fonteLink()}`) +
+      lineChart(Lf, { fmt: v => nf(v, emMi || v >= 10 ? 0 : 1), label: `Acumulado da safra em R$ ${emMi ? "milhões" : "bilhões"}`, note: k => cur() && k >= kr - 1 && k <= kr ? "mês em consolidação" : "" }),
+      `R$ ${emMi ? "milhões" : "bilhões"}, valor contratado acumulado desde julho · ${fonteLink()}`) +
     block("Contratação mensal", tit,
       legend([{ name: `Safra ${safraLbl(s - 1)}`, c: css("--grafite-2"), box: true }, { name: `Safra ${safraLbl(s)}`, c, box: true }].concat(cur() ? [{ name: "Mês em consolidação (hachurado)", c, bg: `repeating-linear-gradient(135deg, ${c} 0 2px, color-mix(in srgb, ${c} 30%, #fff) 2px 5px)`, box: true }] : [])) +
       barMonthly(mens, { fmt: v => v >= 1000 ? nf(v / 1000, v % 1000 ? 1 : 0) + " bi" : v ? nf(v, 0) + " mi" : "0", hatch: consolida(), label: "Contratação mensal" }),
