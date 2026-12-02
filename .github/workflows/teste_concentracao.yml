@@ -10,8 +10,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Sonda dos campos de carteira (IF.data jun/26)
-        run: python3 -I scripts/sonda_carteira.py out
+      - name: Sonda dos meses publicados (Cosif e IF.data)
+        run: python3 -I scripts/sonda_cosif.py && mkdir -p out && echo ok > out/ok.txt
       - name: Gravar a saída no ramo teste-concentracao-saida
         if: always()
         env:
