@@ -152,7 +152,8 @@ h3 { font-family: var(--f-display); font-stretch: 88%; font-weight: 700; font-si
 .kpi .val small { font-size: 0.95rem; font-weight: 600; color: var(--muted); margin-left: 2px; }
 .kpi .chg { font-family: var(--f-data); font-size: 0.76rem; }
 .kpi .src { font-size: 0.7rem; color: var(--faint); }
-.kpi .bru { font-family: var(--f-data); font-size: 0.72rem; color: var(--muted, #5A6168); margin-top: 2px; }
+.kpi .bru { font-family: var(--f-data); font-size: 0.72rem; color: var(--muted, #5A6168); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line, #DADDE0); }
+.kpi .bru b { color: var(--ink, #2B2F33); font-weight: 600; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
 .solo { max-width: 760px; width: 100%; }
 .aviso { border: 1px solid #E8A33D; border-left-width: 4px; background: color-mix(in srgb, #E8A33D 10%, var(--bg)); border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: .88rem; line-height: 1.45; }
@@ -1807,8 +1808,8 @@ function renderFicha() {
     const kp = `<div class="kpis">
       ${(() => { const cI = precisa(["carteira"]) ? C.inst.find(x => x.id === i.id) : null, dt = cI ? ym(C.meta.refs.cosif) : ym(t);
         const op = cI ? cI.tot : s.cart, am = cI ? cI.amp : s.amp, g1 = cI ? cI.cresc : s.cresc, g2 = cI ? cI.cresc_amp : s.cresc_amp;
-        return kpiBox("Operações de crédito", biCart(op), "", g1 == null ? "" : `${arrow(g1)}${sgn(g1)} em 12 meses`, cls(g1), `${dt} · balancete (conta 1600), líquido`, linBru(s, "cart", t))
-          + kpiBox("Carteira ampliada", biCart(am), "", g2 == null ? "" : `${arrow(g2)}${sgn(g2)} em 12 meses`, cls(g2), `${dt} · balancete (1600 + 1810), líquido`, linBru(s, "amp", t)); })()}
+        return kpiBox("Operações de crédito · líquido", bi2(op), "", `${dt}${g1 == null ? "" : ` · ${arrow(g1)}${sgn(g1)} em 12 meses`}`, cls(g1), `balancete, conta 1600`, linBru(s, "cart", t))
+          + kpiBox("Carteira ampliada · líquida", bi2(am), "", `${dt}${g2 == null ? "" : ` · ${arrow(g2)}${sgn(g2)} em 12 meses`}`, cls(g2), `balancete, contas 1600 + 1810`, linBru(s, "amp", t)); })()}
       ${kv("Inadimplência > 90 dias", "inad")}
       ${kv("Ativos problemáticos (estágio 3)", "ap")}
       ${kv("Provisão sobre a carteira", "prov")}
@@ -1934,7 +1935,7 @@ function renderFichaGrupo() {
     const kG = (lbl, id, src) => { const v = A[id], b = B?.[id];
       return kpiBox(lbl, pFmt(id, v).replace("%", ""), id === "cart" ? "" : "%", b == null ? "" : `${esc(pn)}: ${pFmt(id, b)}`, dirCls(id, v, b), `${ym(t)} · ${src || "IF.data"}`); };
     const kp = `<div class="kpis">
-      ${kpiBox("Operações de crédito combinadas", pFmt("cart", A.cart), "", A.cresc == null ? "" : `${sgn(A.cresc)} em 12 meses`, cls(A.cresc), `${ym(t)} · balancete (1600) · ampliada ${pFmt("amp", A.amp)}, líquidas`, [linBru(A, "cart", t), linBru(A, "amp", t).replace("Bruto", "Ampliada bruta")].filter(Boolean).join("<br>"))}
+      ${kpiBox("Operações de crédito combinadas · líquido", bi2(A.cart), "", `${ym(t)}${A.cresc == null ? "" : ` · ${sgn(A.cresc)} em 12 meses`} · ampliada líquida ${bi2(A.amp)}`, cls(A.cresc), `balancete, conta 1600 (ampliada: 1600 + 1810)`, [linBru(A, "cart", t), linBru(A, "amp", t, "Ampliada bruta")].filter(Boolean).join("<br>"))}
       ${kG("Inadimplência > 90 dias", "inad")}${kG("Ativos problemáticos (estágio 3)", "ap")}${kG("Provisão sobre a carteira", "prov")}
       ${kG("Basileia", "basil")}${kG("ROE do período, anualizado", "roe")}${kG("Eficiência", "efic")}${kG("Rural na carteira", "rural", "Cosif")}</div>`;
     // ---------- tabela de comparação
@@ -2063,8 +2064,8 @@ const kpiBox = (lbl, val, unit, chg, cl, foot, bru = "") => `<div class="kpi"><d
 // valor bruto (antes da perda esperada), do IF.data relatório 2, no último trimestre publicado: o balancete mensal das cooperativas não traz a perda esperada
 // mostra a conta fechada na mesma data (líquido + perda esperada = bruto), com duas casas, para não parecer que o bruto ignora a perda esperada
 const bi2 = (v) => v == null ? "—" : v >= 1000 ? `R$ ${nf(v / 1000, 2)} tri` : v >= 1 ? `R$ ${nf(v, 2)} bi` : `R$ ${nf(v * 1000, 0)} mi`;
-const linBru = (o, k, t) => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"], l = v != null && pe != null ? v - pe : null; if (v == null) return "";
-  return `Em ${ym(t)} (IF.data): líquido ${l == null ? "—" : bi2(l)} + perda esperada ${bi2(pe)} = bruto ${bi2(v)}`; };
+const linBru = (o, k, t, rot = "Bruto") => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"], l = v != null && pe != null ? v - pe : null; if (v == null) return "";
+  return `<b>${rot}: ${bi2(v)}</b> em ${ym(t)} (IF.data)<br>= líquido de ${ym(t)} ${l == null ? "—" : bi2(l)} + perda esperada ${bi2(pe)}`; };
 const GR_C = [["agregado", "Agregados"], ["conglomerado", "Conglomerados"], ["sistema", "Cooperativas por sistema"], ["mg", "Minas"], ["banco", "Bancos"]];
 const CMP2 = ["sfn", "bancos", "coop", "cong_sicoob", "cong_sicredi", "sicoob_mg", "crediminas", "cecremge", "bb", "itau", "bradesco", "caixa", "santander", "digitais"];
 const chipsEsc = (escopos, attr, sel) => GR_C.map(([g, nm]) => `<div class="fgroup"><span class="flabel">${nm}</span>${escopos.filter(e => e.grupo === g).map(e =>
@@ -2119,8 +2120,8 @@ function renderCarteira() {
     const bruP = (id, k) => !P ? "" : linBru(id ? P.inst.find(x => x.id === id)?.s[P.meta.ref] : P.agg?.[cs.esc]?.[P.meta.ref], k, P.meta.ref);
     const fC = `${ym(l.d)} · Cosif${tagNovo(C.meta.novo_desde.cosif)}`, ref = (t) => sfn ? "" : `SFN: ${t} · `;
     const kp = `<div class="kpis">
-      ${kpiBox("Operações de crédito", biCart(l.tot), "", `${arrow(g)}${sgn(g)} em 12 meses`, cls(g), `${ref(sgn(gs))}${fC} · líquido`, bruP(null, "cart"))}
-      ${l.amp == null ? "" : kpiBox("Carteira ampliada", biCart(l.amp), "", `${arrow(gA)}${sgn(gA)} em 12 meses`, cls(gA), `${ref(sgn(gAs))}+ operações com característica de crédito · ${ym(l.d)} · Cosif · líquido`, bruP(null, "amp"))}
+      ${kpiBox("Operações de crédito · líquido", bi2(l.tot), "", `${ym(l.d)} · ${arrow(g)}${sgn(g)} em 12 meses`, cls(g), `${ref(sgn(gs))}${fC}, conta 1600`, bruP(null, "cart"))}
+      ${l.amp == null ? "" : kpiBox("Carteira ampliada · líquida", bi2(l.amp), "", `${ym(l.d)} · ${arrow(gA)}${sgn(gA)} em 12 meses`, cls(gA), `${ref(sgn(gAs))}Cosif, contas 1600 + 1810`, bruP(null, "amp"))}
       ${kpiBox(sfn ? "Cooperativas na carteira do SFN" : "Participação na carteira do SFN", nf(part, 2), "%", part12 == null ? "" : `${sgn(part - part12, 2, " p.p.")} em 12 meses`, part12 == null ? "flat" : cls(part - part12), `${ym(l.d)} · Cosif`)}
       ${kpiBox("Rural na carteira", nf(l.p_rur, 1), "%", `carteira rural ${biCart(l.rur)}`, "flat", `${ref(nf(ls.p_rur, 1) + "%")}${ym(l.d)} · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(gr).replace("%", ""), "%", `saldo ${biCart(l.rur)}`, cls(gr), `${ref(sgn(grs))}${ym(l.d)} · Cosif`)}
@@ -2131,8 +2132,8 @@ function renderCarteira() {
     const ci = INSTG ? C.inst.find(i => i.id === INSTG) : null, cI = ci ? corDe(ci) : null, membro = ci && !sfn && ci.escopos.includes(cs.esc), sfI = ci ? safraDe(INSTG) : null, nE = esc(e.nome);
     const fx = faixaInst({ i: ci, contra: e.nome, falta: INSTG && !ci ? "sem balancete Cosif publicado nesta data (a aba usa a carteira dos balancetes)" : "",
       meta: ci && !membro && !sfn ? `Fora do recorte ${nE}: os números do recorte servem só de referência.` : "", kpis: ci ? `<div class="kpis">
-      ${kpiBox("Operações de crédito", biCart(ci.tot), "", `${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · ${ym(l.d)} · Cosif · líquido`, bruP(ci.id, "cart"))}
-      ${ci.amp == null ? "" : kpiBox("Carteira ampliada", biCart(ci.amp), "", ci.cresc_amp == null ? "" : `${arrow(ci.cresc_amp)}${sgn(ci.cresc_amp)} em 12 meses`, cls(ci.cresc_amp), `${nE}: ${sgn(gA)} · + operações com característica de crédito · líquido`, bruP(ci.id, "amp"))}
+      ${kpiBox("Operações de crédito · líquido", bi2(ci.tot), "", `${ym(l.d)} · ${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · Cosif, conta 1600`, bruP(ci.id, "cart"))}
+      ${ci.amp == null ? "" : kpiBox("Carteira ampliada · líquida", bi2(ci.amp), "", `${ym(l.d)}${ci.cresc_amp == null ? "" : ` · ${arrow(ci.cresc_amp)}${sgn(ci.cresc_amp)} em 12 meses`}`, cls(ci.cresc_amp), `${nE}: ${sgn(gA)} · Cosif, contas 1600 + 1810`, bruP(ci.id, "amp"))}
       ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(ci.tot / (membro ? l.tot : ls.tot) * 100, 2), "%", membro ? `${nf(ci.tot / ls.tot * 100, 3)}% do SFN` : "", "flat", `saldo da conta 1600 · ${ym(l.d)} · Cosif`)}
       ${kpiBox("Rural na carteira", nf(ci.p_rur, 1), "%", `carteira rural ${biCart(ci.rur)}`, "flat", `${nE}: ${nf(l.p_rur, 1)}% · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(ci.cresc_rur).replace("%", ""), ci.cresc_rur == null ? "" : "%", "", cls(ci.cresc_rur), `${nE}: ${sgn(gr)} · Cosif`)}
