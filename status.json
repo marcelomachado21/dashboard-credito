@@ -1,0 +1,91 @@
+{
+ "verificado_em": "2026-12-02T23:51:18+00:00",
+ "forcado": true,
+ "segundos": 110,
+ "bases": {
+  "safra": {
+   "segundos": 395,
+   "saida": "{\"safra\": \"2026-11-30\", \"instituicoes\": 448, \"kb\": 2020, \"digitais\": [\"BTG Pactual\", \"C6\", \"Inter\"], \"sem_empreendimento\": 0}",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 39,
+   "saida": "{\"reneg\": \"2026-11-30\", \"bases\": [\"MP 1.314/2025 / Res. CMN 5.247/2025\", \"MP 1.376/2026 / Res. CMN 5.330 e 5.340/2026\", \"MCR 2-6-7 (Res. CMN 4.883)\", \"MCR 2-6-4 e 2-6-5\", \"MCR 11-1-4\", \"MCR 2-1-9 (Res. CMN 4.883)\", \"Res. CMN 5.123/2024\", \"MCR 10-1-25 (Res. CMN 4.889, 4.905 e 5.075)\", \"MCR 3-3-12 (Re",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 186,
+   "saida": "{\"risco\": {\"scr\": \"2026-09\", \"cosif\": \"2026-09\", \"ifd\": \"2026-06\"}, \"kb\": 1123}",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": {
+    "scr": "2026-09",
+    "cosif": "2026-09",
+    "ifd": "2026-06"
+   }
+  },
+  "posicao": {
+   "segundos": 208,
+   "saida": "{\"posicao\": \"2026-06\", \"trimestres\": 6, \"instituicoes\": 1078, \"kb\": 2934}",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": "2026-06"
+  },
+  "historico": {
+   "segundos": 1,
+   "saida": "{\"historico\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-11-30",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "resultados": {
+   "segundos": 25,
+   "saida": "{\"resultados\": \"2026-09\", \"meses\": 21, \"instituicoes\": 903, \"kb\": 5333}",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 108,
+   "saida": "{\"carteira\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}, \"instituicoes\": 843, \"erros\": [], \"kb\": 938}",
+   "verificado": "2026-12-02",
+   "situacao": "atualizado",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 10,
+   "saida": "{\"focus\": \"2026-11-19\", \"kb\": 24}",
+   "verificado": "2026-11-30",
+   "situacao": "atualizado",
+   "ref": "2026-11-19"
+  },
+  "territorio": {
+   "segundos": 5376,
+   "saida": "{\"territorio\": \"2026-10\", \"ufs_ok\": 19, \"ufs_mantidas\": [\"AL\", \"AM\", \"AP\", \"AC\", \"BA\", \"MS\", \"TO\", \"RS\"], \"linhas\": 1139015}",
+   "verificado": "2026-12-01",
+   "situacao": "atualizado",
+   "ref": "2026-10",
+   "alerta": "UFs com o dado anterior: AC (HTTP Error 500: Internal Server Error); AL (HTTP Error 500: Internal Server Error); AM (HTTP Error 500: Internal Server Error); AP (HTTP Error 500: Internal Server Error); BA (HTTP Error 500: Internal Server Error); MS (HTTP Error 500: Internal Server Error); RS (HTTP Error 500: Internal Server Error); TO (HTTP Error 500: Internal Server Error)"
+  },
+  "concentracao": {
+   "segundos": 3510,
+   "saida": "concentração: 2217 documentos nesta rodada (0 com erro), 0 pendentes, ref 2026-06, 58 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'sem_doc': 15, 'pendente': 319}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'sem_doc': 22, 'pendente",
+   "verificado": "2026-11-21",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-02",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-02"
+}
