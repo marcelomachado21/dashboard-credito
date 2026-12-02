@@ -15,5 +15,5 @@ for pasta, arq, doc, key, filtro in (("Cooperativas-de-credito", "202606COOPERAT
     df = df[(df.DOCUMENTO == doc) & df[key].isin(filtro)]
     df["v"] = pd.to_numeric(df.SALDO.str.replace(",", ".", regex=False), errors="coerce").fillna(0) / 1e6
     for (k, conta, nome), v in df.groupby([key, "CONTA", "NOME_CONTA"]).v.sum().items():
-        if conta[:2] in ("16", "17", "18", "19", "14", "13", "11", "12", "10") and conta[:1] == "1" and (conta[2:4] == "00" or conta[:2] in ("16", "18", "19") or conta[:2] == "14"):
+        if conta[:1] == "1" and abs(v) >= 0.5:
             print(filtro[k], conta, nome[:80], round(v, 1))
