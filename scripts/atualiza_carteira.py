@@ -250,10 +250,22 @@ for (tipo, c), (nome, sc) in INFO.items():
     inst.append(o)
 inst.sort(key=lambda o: -o["tot"])
 
+# série mensal por instituição (mesmos campos dos recortes): carteira_inst/<id>.json, carregado quando a instituição é escolhida no filtro
+DIRI = os.path.join(OUT, "carteira_inst"); os.makedirs(DIRI, exist_ok=True)
+ids_i = set()
+for (tipo, c) in INFO:
+    ser_i = [{"d": am[:4] + "-" + am[4:], **comp(M[am][(tipo, c)])} for am in LISTA if M[am].get((tipo, c), {}).get("tot")]
+    if not ser_i: continue
+    ids_i.add(c)
+    with open(os.path.join(DIRI, c + ".json.tmp"), "w") as fh: json.dump({"meta": {"id": c, "refs": refs}, "cosif": ser_i}, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(os.path.join(DIRI, c + ".json.tmp"), os.path.join(DIRI, c + ".json"))
+for f in os.listdir(DIRI):
+    if f.endswith(".json") and f[:-5] not in ids_i: os.remove(os.path.join(DIRI, f))
+
 PRESENTES = {e for e, v in cos_ser.items() if v}
 novo = (ANT or {}).get("meta", {})
 novo_desde = {k: (novo.get("novo_desde", {}).get(k) if novo.get("refs", {}).get(k) == refs[k] else HOJE.isoformat()) or HOJE.isoformat() for k in refs}
-out = {"meta": {"refs": refs, "cosif_pub": PUB, "novo_desde": novo_desde, "atualizado": HOJE.isoformat(), "erros": erros, "ant": ant[:4] + "-" + ant[4:],
+out = {"meta": {"refs": refs, "cosif_pub": PUB, "novo_desde": novo_desde, "atualizado": HOJE.isoformat(), "erros": erros, "ant": ant[:4] + "-" + ant[4:], "por_instituicao": "carteira_inst",
                 "fonte_sgs": "Banco Central — SGS (estatísticas monetárias e de crédito)", "url_sgs": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20631/dados?formato=json",
                 "fonte_cosif": "Banco Central — balancetes Cosif (doc. 4010 e 4060)", "url_cosif": "https://www.bcb.gov.br/estabilidadefinanceira/balancetesbalancospatrimoniais"},
        "escopos": saida_escopos(ESCOPOS, PRESENTES), "sgs": sg, "cosif": cos_ser, "inst": inst}

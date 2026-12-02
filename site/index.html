@@ -2195,13 +2195,13 @@ function renderCarteira() {
     </div>`;
     // instituição escolhida no filtro (opcional): carteira e composição dos balancetes, safra do SICOR
     const ci = INSTG ? C.inst.find(i => i.id === INSTG) : null, cI = ci ? corDe(ci) : null, membro = ci && !sfn && ci.escopos.includes(cs.esc), sfI = ci ? safraDe(INSTG) : null, nE = esc(e.nome);
-    const fx = faixaInst({ i: ci, contra: e.nome, falta: INSTG && !ci ? "sem balancete Cosif publicado nesta data (a aba usa a carteira dos balancetes)" : "",
-      meta: ci && !membro && !sfn ? `Fora do recorte ${nE}: os números do recorte servem só de referência.` : "", kpis: ci ? `<div class="kpis">
-      ${kpiBox("Operações de crédito · líquido", bi2(ci.tot), "", `${ym(l.d)} · ${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · Cosif, conta 1600`, bruP(ci.id, "cart", ci.tot))}
-      ${ci.amp == null ? "" : kpiBox("Carteira ampliada · líquida", bi2(ci.amp), "", `${ym(l.d)}${ci.cresc_amp == null ? "" : ` · ${arrow(ci.cresc_amp)}${sgn(ci.cresc_amp)} em 12 meses`}`, cls(ci.cresc_amp), `${nE}: ${sgn(gA)} · Cosif, contas 1600 + 1810`, bruP(ci.id, "amp", ci.amp))}
-      ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(ci.tot / (membro ? l.tot : ls.tot) * 100, 2), "%", membro ? `${nf(ci.tot / ls.tot * 100, 3)}% do SFN` : "", "flat", `saldo da conta 1600 · ${ym(l.d)} · Cosif`)}
-      ${kpiBox("Rural na carteira", nf(ci.p_rur, 1), "%", `carteira rural ${biCart(ci.rur)}`, "flat", `${nE}: ${nf(l.p_rur, 1)}% · Cosif`)}
-      ${kpiBox("Carteira rural · 12 meses", sgn(ci.cresc_rur).replace("%", ""), ci.cresc_rur == null ? "" : "%", "", cls(ci.cresc_rur), `${nE}: ${sgn(gr)} · Cosif`)}
+    const fx = faixaInst({ i: ci, contra: e0.nome, falta: INSTG && !ci ? "sem balancete Cosif publicado nesta data (a aba usa a carteira dos balancetes)" : "",
+      meta: ci && !membro && rus.esc !== "sfn" ? `Fora do recorte ${nE}: os números do recorte servem só de referência.` : "", kpis: ci ? `<div class="kpis">
+      ${kpiBox("Operações de crédito · líquido", bi2(ci.tot), "", `${ym(lR.d)} · ${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · Cosif, conta 1600`, bruP(ci.id, "cart", ci.tot))}
+      ${ci.amp == null ? "" : kpiBox("Carteira ampliada · líquida", bi2(ci.amp), "", `${ym(lR.d)}${ci.cresc_amp == null ? "" : ` · ${arrow(ci.cresc_amp)}${sgn(ci.cresc_amp)} em 12 meses`}`, cls(ci.cresc_amp), `${nE}: ${sgn(gA)} · Cosif, contas 1600 + 1810`, bruP(ci.id, "amp", ci.amp))}
+      ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(ci.tot / (membro ? l.tot : ls.tot) * 100, 2), "%", membro ? `${nf(ci.tot / ls.tot * 100, 3)}% do SFN` : "", "flat", `saldo da conta 1600 · ${ym(lR.d)} · Cosif`)}
+      ${kpiBox("Rural na carteira", nf(ci.p_rur, 1), "%", `carteira rural ${biCart(ci.rur)}`, "flat", `${nE}: ${nf(lR.p_rur, 1)}% · Cosif`)}
+      ${kpiBox("Carteira rural · 12 meses", sgn(ci.cresc_rur).replace("%", ""), ci.cresc_rur == null ? "" : "%", "", cls(ci.cresc_rur), `${nE}: ${sgn(grR)} · Cosif`)}
       ${kpiBox("Empréstimos e financiamentos", nf(ci.p_emp + ci.p_fin, 1), "%", `empréstimos ${nf(ci.p_emp, 0)}% · financiamentos ${nf(ci.p_fin, 0)}%`, "flat", `${nE}: ${nf(l.p_emp + l.p_fin, 1)}% · Cosif`)}
       ${kpiBox(`Safra ${safraLbl(D.meta.safra_atual)} contratada`, sfI ? brl(sfI.a, 1).replace("R$ ", "") : "sem dado", "", sfI && sfI.v != null ? `${arrow(sfI.v)}${sgn(sfI.v)} contra o mesmo ponto` : sfI ? "" : "sem operação no SICOR", sfI ? cls(sfI.v) : "flat", `${sf ? `${nE}: ${sgn(sf.v)} · ` : ""}até ${dmy(D.meta.ref)} · SICOR`)}
     </div>` : "" });
@@ -2241,7 +2241,12 @@ function renderRural() {
   $("#filters").innerHTML = `<div class="frow">${seletorRecorte(C.escopos.map(e => e.id), rus.esc, (id) => { rus.esc = id; try { localStorage.setItem("rural-filtros", JSON.stringify({ esc: rus.esc })); } catch (e) {} })}${seletorInst(C.inst.map(i => ({ id: i.id, curto: i.curto, nome: i.nome })))}</div>`;
   $("#stamp").textContent = `Cosif até ${ym(C.meta.refs.cosif)}`;
   try {
-    const co = C.cosif, e = C.escopos.find(x => x.id === rus.esc), A = co[rus.esc] || [], S = co.sfn || [], l = lastP(A), ls = lastP(S), sfn = rus.esc === "sfn";
+    const co = C.cosif, e0 = C.escopos.find(x => x.id === rus.esc), S = co.sfn || [];
+    // instituição escolhida: indicadores e gráficos passam a ser dela (série mensal do balancete em carteira_inst/<id>.json)
+    const ci = INSTG ? C.inst.find(i => i.id === INSTG) : null, ai = ci ? instArq("carteira", INSTG) : null;
+    if (ai?.st === "carregando") { $("#view").innerHTML = `<p class="empty">Carregando a carteira rural de ${esc(ci.curto)}…</p>`; return; }
+    const I = ai?.st === "ok" && ai.d.cosif.some(x => x.rur > 0) ? ai.d.cosif : null, ehI = !!I;
+    const e = ehI ? { id: "i:" + INSTG, nome: ci.curto, cor: corDe(ci) } : e0, A = ehI ? I : co[rus.esc] || [], l = lastP(A), ls = lastP(S), sfn = !ehI && rus.esc === "sfn";
     if (!l) { $("#view").innerHTML = `<p class="empty">Sem atualização: os balancetes não trazem carteira rural para ${esc(e.nome)}.</p>`; return; }
     const gr = crescSerie(A, "rur"), grs = crescSerie(S, "rur"), ref = (t) => sfn ? "" : `SFN: ${t} · `;
     const base = sfn ? co.coop : A, lb = lastP(base), lb12 = at12(base, lb.d), ls12 = at12(S, ls.d);
@@ -2255,8 +2260,9 @@ function renderRural() {
       ${kpiBox("Recursos livres", nf(l.f_livres, 1), "%", "da carteira rural", "flat", `${ref(nf(ls.f_livres, 1) + "%")}${ym(l.d)} · Cosif`)}
       ${kpiBox("Fontes públicas e repasses", nf(l.f_pub, 1), "%", "da carteira rural", "flat", `${ref(nf(ls.f_pub, 1) + "%")}${ym(l.d)} · Cosif`)}
     </div>`;
-    // instituição escolhida no filtro (opcional)
-    const ci = INSTG ? C.inst.find(i => i.id === INSTG) : null, cI = ci ? corDe(ci) : null, membro = ci && !sfn && ci.escopos.includes(rus.esc), nE = esc(e.nome);
+    // instituição escolhida no filtro (opcional): faixa comparando com o recorte
+    const cI = ci ? corDe(ci) : null, membro = ci && rus.esc !== "sfn" && ci.escopos.includes(rus.esc), nE = esc(e0.nome);
+    const lR = lastP(co[rus.esc] || []), grR = crescSerie(co[rus.esc] || [], "rur");
     const fzI = ci ? FONTES.map(([k, n]) => [n, ci[k]]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1])[0] : null;
     const fx = faixaInst({ i: ci, contra: e.nome, falta: INSTG && !ci ? "sem balancete Cosif publicado nesta data" : ci && !(ci.rur > 0) ? "sem carteira rural no balancete" : "",
       meta: ci && !membro && !sfn ? `Fora do recorte ${nE}: os números do recorte servem só de referência.` : "", kpis: ci ? `<div class="kpis">
@@ -2268,11 +2274,15 @@ function renderRural() {
       ${kpiBox("Fontes públicas e repasses", nf(ci.f_pub, 1), "%", "da carteira rural", "flat", `${nE}: ${nf(l.f_pub, 1)}% · Cosif`)}
     </div>` : "" });
     const pai = paiDe(rus.esc), idsL = ["sfn", pai, rus.esc].filter((v, i, a) => v && a.indexOf(v) === i);
-    const evL = idsL.map(id => { const x = C.escopos.find(z => z.id === id); return { name: x.nome, pts: indexa(co[id], "rur"), c: cor(x.cor), w: id === rus.esc ? 3 : 1.6 }; });
+    const evL = idsL.map(id => { const x = C.escopos.find(z => z.id === id); return { name: x.nome, pts: indexa(co[id], "rur"), c: cor(x.cor), w: !ehI && id === rus.esc ? 3 : 1.6 }; })
+      .concat(ehI ? [{ name: ci.curto, pts: indexa(I, "rur"), c: cI, w: 3 }] : []);
+    const lkC = `<a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif, Banco Central</a>`, miI = ehI && lastP(I).rur < 1;
+    const absI = ehI ? block(`Carteira rural · ${esc(ci.curto)}`, "Saldo mensal · conta 1630", tsChart([{ name: ci.curto, pts: I.filter(x => x.rur > 0).map(x => ({ d: x.d, v: x.rur * (miI ? 1000 : 1) })), c: cI, w: 3 }], { fmt: v => nf(v, miI ? 0 : 2), unit: miI ? " mi" : " bi", dots: true, label: "Carteira rural da instituição" }), `R$ ${miI ? "milhões" : "bilhões"}, balancete mensal da instituição. ${lkC}`)
+      + block(`Fontes de recursos ao longo do tempo · ${esc(ci.curto)}`, "% da carteira rural · mensal", tsChart(FONTES.map(([k, n, c]) => ({ name: n, pts: I.filter(x => x[k] != null).map(x => ({ d: x.d, v: x[k] })), c: cor(c), w: 2 })).filter(x => x.pts.some(p => p.v > 0)), { unit: "%", fmt: v => nf(v, 0), label: "Fontes de recursos da instituição" }), `Contas 1630 a 1634 do balancete. ${lkC}`) : "";
     const ids = CMP2.filter(id => co[id]?.length).concat(CMP2.includes(rus.esc) ? [] : [rus.esc]), cRur = ci && ci.rur > 0;
     const rowsF = ids.map(id => ({ name: C.escopos.find(x => x.id === id).nome, v: lastP(co[id]), sel: id === rus.esc })).concat(cRur ? [{ name: ci.curto, v: ci, sel: true }] : []);
     const shareB = ids.map(id => ({ name: C.escopos.find(x => x.id === id).nome, v: crescSerie(co[id], "rur"), c: cor(C.escopos.find(x => x.id === id).cor), sel: id === rus.esc })).concat(cRur ? [{ name: ci.curto, v: ci.cresc_rur, c: cI, sel: true }] : []);
-    let inst = C.inst.filter(i => sfn || i.escopos.includes(rus.esc)).filter(i => i.rur > 0);
+    let inst = C.inst.filter(i => rus.esc === "sfn" || i.escopos.includes(rus.esc)).filter(i => i.rur > 0);
     inst.sort((a, b) => ((b[rus.ord] ?? -1e9) - (a[rus.ord] ?? -1e9)));
     const ord = (k, n) => `<button type="button" data-uord="${k}" aria-pressed="${rus.ord === k}">${n}</button>`;
     const instRows = pinaLinha(inst, inst.slice(0, 30), i => i.id === INSTG, (i, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${instCor2(i)}"></span><span>${linkFicha(i.id, esc(i.curto))}${i.central ? `<span class="tag">${i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small>${esc(i.nome.slice(0, 44))}${i.uf ? " · " + i.uf : ""}</small></span></div></td>
@@ -2280,11 +2290,12 @@ function renderRural() {
     const lC = `<a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif, Banco Central</a>`;
     $("#view").innerHTML = `<div><div class="eyebrow">Cosif ${ym(C.meta.refs.cosif)}</div><h2>Carteira rural: estoque · ${esc(e.nome)}</h2>
       <p class="lede">Estoque da carteira rural de ${esc(e.nome)}: saldo, crescimento e fonte de recursos, com o SFN como referência. Tudo aqui é estoque, dos balancetes Cosif. O que foi contratado na safra está na aba <a href="#safra">Safra de crédito rural / contratações</a>; inadimplência rural e carteira por finalidade do sistema, na aba <a href="#ruralsfn">Crédito rural no SFN</a>.</p></div>
-      ${fx}${kp}
+      ${fx}${ehI ? `<div class="eyebrow inst-sec">Análise completa · ${esc(ci.curto)}</div>` : ""}${kp}
+      ${ehI ? `<div class="grid2">${absI}</div>` : ""}
       <div class="grid2">${block("Evolução da carteira rural", `Índice, ${ym(S[0]?.d || l.d)} = 100 · mensal`, tsChart(evL, { fmt: v => nf(v, 0), label: "Carteira rural indexada" }), `Conta 1630 (financiamentos rurais) dos balancetes · ${lC}`)}
         ${block("Crescimento da carteira rural em 12 meses", `${ym(C.meta.refs.cosif)} contra ${ym(C.meta.ant)}`, divergingBars(shareB, { label: "Crescimento rural" }), `Conta 1630 dos balancetes. ${lC}`)}</div>
       ${block("Carteira rural por fonte de recursos", `% da carteira rural · ${ym(C.meta.refs.cosif)}`, stack100(rowsF, FONTES, { label: "Fonte de recursos" }), `Contas 1630500003 (livres), 1631500002 (exigibilidade à vista), 1632500001 (poupança rural), 1633500000 (LCA) e 1634500009 (fontes públicas, inclui repasses oficiais). ${lC}`)}
-      <section class="block"><header><div class="eyebrow">${esc(e.nome)} · ${inst.length} instituições com carteira rural · ${ym(C.meta.refs.cosif)}</div><h3>Instituições por carteira rural</h3></header>
+      <section class="block"><header><div class="eyebrow">${esc(e0.nome)} · ${inst.length} instituições com carteira rural · ${ym(C.meta.refs.cosif)}</div><h3>Instituições por carteira rural</h3></header>
         <div class="rank-tools"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${ord("rur", "Carteira rural")}${ord("cresc_rur", "Crescimento")}${ord("p_rur", "% rural")}${ord("f_lca", "% LCA")}${ord("f_poup", "% poupança")}</div></div></div>
         <div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>Instituição</th><th class="num">Rural</th><th class="num">12 meses</th><th class="num">% da carteira</th>${FONTES.map(([, n]) => `<th class="num">${n}</th>`).join("")}</tr></thead><tbody>${instRows}</tbody></table></div>
         <div class="meta">Até 30 instituições. Fonte de recursos em % da carteira rural da instituição. ${lC}</div></section>`;
