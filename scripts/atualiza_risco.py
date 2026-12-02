@@ -14,6 +14,8 @@ Escopos (Sicoob, Sicredi, centrais, Sicoob MG, 5 maiores, digitais) somam as ins
 Cooperativas incorporadas entram na incorporadora em todo o histórico.
 """
 import time, json, os, sys, re, io, zipfile, datetime, urllib.request, collections, csv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cosif_pub import publicacao     # data de publicação dos balancetes: reprocessa quando o BC republica um mês
 import pandas as pd
 
 RAW, OUT = sys.argv[1], sys.argv[2]
@@ -347,11 +349,12 @@ for nome, fn in (("scr", scr), ("cosif", cosif), ("ifd", ifdata)):
 PRESENTES = {e for k in ("cosif", "ifd") for e, v in ((partes.get(k) or {}).get("serie") or {}).items() if v}
 refs = {k: (v or {}).get("ref") for k, v in partes.items()}
 ant_refs = (ANT or {}).get("meta", {}).get("refs", {})
-if SE_MUDOU and ANT and refs == ant_refs:
+PUB = publicacao(meses("202501", refs["cosif"].replace("-", ""))[-18:]) if refs.get("cosif") else None
+if SE_MUDOU and ANT and refs == ant_refs and (ANT or {}).get("meta", {}).get("cosif_pub") == PUB:
     print(json.dumps({"risco": "sem mudança", "refs": refs})); sys.exit(0)
 novo = {k: (refs[k] != ant_refs.get(k)) or ((ANT or {}).get("meta", {}).get("novo_desde", {}).get(k, HOJE.isoformat()) >= (HOJE - datetime.timedelta(days=7)).isoformat()) for k in refs}
 novo_desde = {k: (HOJE.isoformat() if refs[k] != ant_refs.get(k) else (ANT or {}).get("meta", {}).get("novo_desde", {}).get(k, HOJE.isoformat())) for k in refs}
-out = {"meta": {"atualizado": HOJE.isoformat(), "refs": refs, "novo_desde": novo_desde,
+out = {"meta": {"atualizado": HOJE.isoformat(), "refs": refs, "cosif_pub": PUB, "novo_desde": novo_desde,
                 "nota": "Cooperativas = singulares (centrais fora das somas). Conglomerado Sicoob/Sicredi = singulares do sistema + banco cooperativo. Bancos = conglomerados prudenciais."},
        "escopos": saida_escopos(ESCOPOS, PRESENTES), **partes}
 tmp = OUTFILE + ".tmp"

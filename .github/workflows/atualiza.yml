@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "22 7 * * 1"        # segunda-feira, 4h22 em Brasília: todas as bases menos o território (concentração só na 1ª segunda do mês)
     - cron: "22 7 * * 2"        # terça-feira, 4h22 em Brasília: território (SICOR por município, todas as UFs)
+    - cron: "0 8 * * 0,2-6"     # demais dias, 5h em Brasília: checagem leve; cada base só roda se o BC publicou mês novo ou republicou um mês
   workflow_dispatch:
     inputs:
       forcar:

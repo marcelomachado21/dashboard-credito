@@ -27,6 +27,8 @@ Blocos (contas Cosif):
 Cooperativas incorporadas são somadas na incorporadora.
 """
 import time, json, os, sys, re, io, zipfile, datetime, urllib.request, collections, csv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cosif_pub import publicacao     # data de publicação dos balancetes: reprocessa quando o BC republica um mês
 import pandas as pd
 
 RAW, OUT = sys.argv[1], sys.argv[2]
@@ -199,7 +201,8 @@ LISTA = meses("202501", ult)
 ref = ult[:4] + "-" + ult[4:]
 M_CAMPOS = ["cred", "tes", "serv", "out_r", "capt", "prov", "pess", "adm", "depr", "trib", "lucro", "pl", "at", "cart", "recup"] + list(SERV) + ["pdesp", "prev", "dren"]
 # sem balancete novo e com os mesmos campos: nada a refazer (campo novo na base força a reconstrução uma vez)
-if SE_MUDOU and ANT and ANT["meta"].get("ref") == ref and ANT["meta"].get("m_campos") == M_CAMPOS:
+PUB = publicacao(LISTA)
+if SE_MUDOU and ANT and ANT["meta"].get("ref") == ref and ANT["meta"].get("m_campos") == M_CAMPOS and ANT["meta"].get("cosif_pub") == PUB:
     print(json.dumps({"resultados": "sem mudança", "ref": ref})); sys.exit(0)
 
 YTD = {}          # am -> {(tipo,id): {conta: valor}}
@@ -291,7 +294,7 @@ for e, *_ in ESCOPOS + [("top5",)]:      # top5: recorte extra da ficha de grupo
     agg[e] = {"r12": o12, "sem": sem, "mens": mens, "m": mm, "n": len(membros[e])}
 
 novo_desde = (ANT or {}).get("meta", {}).get("novo_desde") if (ANT or {}).get("meta", {}).get("ref") == ref else HOJE.isoformat()
-out = {"meta": {"ref": ref, "meses": [m[:4] + "-" + m[4:] for m in LISTA], "m_campos": M_CAMPOS, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde,
+out = {"meta": {"ref": ref, "cosif_pub": PUB, "meses": [m[:4] + "-" + m[4:] for m in LISTA], "m_campos": M_CAMPOS, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde,
                 "fonte": "Banco Central — balancetes Cosif (cooperativas, doc. 4010; conglomerados prudenciais, doc. 4060)",
                 "url": "https://www.bcb.gov.br/estabilidadefinanceira/balancetesbalancospatrimoniais"},
        "escopos": saida_escopos(ESCOPOS, PRESENTES), "agg": agg, "inst": inst}

@@ -12,6 +12,8 @@ Gera <pasta_saida>/carteira.json com:
 O rural por finalidade (SCR.data) fica em risco.json (bloco scr.rural_fin), gerado por atualiza_risco.py.
 """
 import time, json, os, sys, re, io, zipfile, datetime, urllib.request, collections, csv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cosif_pub import publicacao     # data de publicação dos balancetes: reprocessa quando o BC republica um mês
 import pandas as pd
 
 RAW, OUT = sys.argv[1], sys.argv[2]
@@ -194,7 +196,8 @@ for am in reversed(meses("202501", HOJE.strftime("%Y%m"))):
 LISTA = meses("202501", ult)
 cos_ref = ult[:4] + "-" + ult[4:]
 refs = {"sgs": sgs_ref, "cosif": cos_ref}
-if SE_MUDOU and ANT and ANT["meta"].get("refs") == refs:
+PUB = publicacao(LISTA)
+if SE_MUDOU and ANT and ANT["meta"].get("refs") == refs and ANT["meta"].get("cosif_pub") == PUB:
     print(json.dumps({"carteira": "sem mudança", "refs": refs})); sys.exit(0)
 M = {}
 for am in LISTA:
@@ -249,7 +252,7 @@ inst.sort(key=lambda o: -o["tot"])
 PRESENTES = {e for e, v in cos_ser.items() if v}
 novo = (ANT or {}).get("meta", {})
 novo_desde = {k: (novo.get("novo_desde", {}).get(k) if novo.get("refs", {}).get(k) == refs[k] else HOJE.isoformat()) or HOJE.isoformat() for k in refs}
-out = {"meta": {"refs": refs, "novo_desde": novo_desde, "atualizado": HOJE.isoformat(), "erros": erros, "ant": ant[:4] + "-" + ant[4:],
+out = {"meta": {"refs": refs, "cosif_pub": PUB, "novo_desde": novo_desde, "atualizado": HOJE.isoformat(), "erros": erros, "ant": ant[:4] + "-" + ant[4:],
                 "fonte_sgs": "Banco Central — SGS (estatísticas monetárias e de crédito)", "url_sgs": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20631/dados?formato=json",
                 "fonte_cosif": "Banco Central — balancetes Cosif (doc. 4010 e 4060)", "url_cosif": "https://www.bcb.gov.br/estabilidadefinanceira/balancetesbalancospatrimoniais"},
        "escopos": saida_escopos(ESCOPOS, PRESENTES), "sgs": sg, "cosif": cos_ser, "inst": inst}
