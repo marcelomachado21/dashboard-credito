@@ -164,7 +164,7 @@ def escopos_banco(cod, nome):
     if DIGITAIS.search(nome or ""): out.append("digitais")
     return out
 ESCOPOS = lista_escopos()
-CONTAS = {"1600000007": "tot", "1610000004": "emp", "1620000001": "fin", "1630000008": "rur", "1640000005": "imo",
+CONTAS = {"1600000007": "tot", "1810000000": "occ", "1610000004": "emp", "1620000001": "fin", "1630000008": "rur", "1640000005": "imo",
           "1630500003": "r_livres", "1631500002": "r_avista", "1632500001": "r_poup", "1633500000": "r_lca", "1634500009": "r_pub"}
 
 def ler_mes(am):
@@ -209,7 +209,7 @@ ult = LISTA[-1]; ant = f"{int(ult[:4]) - 1}{ult[4:]}"
 r = lambda x, d=2: round(x, d) + 0.0   # + 0.0 evita "-0.0" no JSON
 def comp(v):
     tot = v.get("tot", 0); rur = v.get("rur", 0)
-    o = {"tot": r(tot / 1e9, 3), "rur": r(rur / 1e9, 3)}
+    o = {"tot": r(tot / 1e9, 3), "amp": r((tot + v.get("occ", 0)) / 1e9, 3), "rur": r(rur / 1e9, 3)}   # amp: + operações com característica de concessão de crédito (1810)
     if tot:
         outros = tot - v.get("emp", 0) - v.get("fin", 0) - rur - v.get("imo", 0)
         o.update({"p_emp": r(v.get("emp", 0) / tot * 100, 1), "p_fin": r(v.get("fin", 0) / tot * 100, 1), "p_rur": r(rur / tot * 100, 1),
@@ -241,6 +241,7 @@ for (tipo, c), (nome, sc) in INFO.items():
     o = {"id": c, "tipo": tipo, "nome": nome, "escopos": sc, **comp(v)}
     if va and va.get("tot"):
         o["cresc"] = r((v["tot"] / va["tot"] - 1) * 100, 1)
+        o["cresc_amp"] = r(((v["tot"] + v.get("occ", 0)) / (va["tot"] + va.get("occ", 0)) - 1) * 100, 1)
         if va.get("rur"): o["cresc_rur"] = r((v.get("rur", 0) / va["rur"] - 1) * 100, 1)
     if tipo == "coop":
         o.update({"curto": curto(c, nome), "sistema": sistema(c, nome), "central": central(c), "uf": coop.get(c, {}).get("UF", "")})

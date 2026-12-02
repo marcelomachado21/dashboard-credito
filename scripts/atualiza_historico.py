@@ -77,7 +77,7 @@ if SE_MUDOU and ANT and ANT.get("meta", {}).get("ref") == ref and ANT["meta"].ge
 
 DATAS = semestres_ate(ult)
 TIPO = {i["id"]: i["tipo"] for i in POS["inst"]}
-POS_CART = {(i["id"], t.replace("-", "")): v.get("cart") for i in POS["inst"] for t, v in i.get("s", {}).items()}   # R$ bi, relatório 16
+POS_CART = {(i["id"], t.replace("-", "")): v.get("cart_ifd", v.get("cart")) for i in POS["inst"] for t, v in i.get("s", {}).items()}   # R$ bi, relatório 16
 CAMPOS = ["at", "cart", "capt", "pl", "luc", "pr", "rwa"]
 V = collections.defaultdict(lambda: {k: [None] * len(DATAS) for k in CAMPOS})
 for j, am in enumerate(DATAS):

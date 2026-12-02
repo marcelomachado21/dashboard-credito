@@ -212,7 +212,7 @@ def pontos(nome, d):
                 for x in d.get(fonte, {}).get("serie", {}).get(g, [])[:-1]: P[(f"carteira {fonte}", g, x["d"])] = x.get("cart")
     elif nome == "posicao":
         for g in GRUPOS:
-            for t, v in sorted(d.get("agg", {}).get(g, {}).items())[:-1]: P[("carteira IF.data", g, t)] = v.get("cart")
+            for t, v in sorted(d.get("agg", {}).get(g, {}).items())[:-1]: P[("carteira IF.data", g, t)] = v.get("cart_ifd", v.get("cart"))   # antes de dez/26 a "cart" era a do IF.data
     elif nome == "historico":
         dts = d.get("meta", {}).get("datas", [])
         for g in GRUPOS:

@@ -1034,7 +1034,7 @@ function faixaRisco() {
   const k = (lbl, key, dec, upBad, sub) => { const v = ji?.[key], d = dl(key), c = d == null ? "flat" : Math.abs(d) <= 0.005 ? "flat" : (d > 0) === upBad ? "down" : "up";
     return kpiBox(lbl, v == null ? "sem dado" : nf(v, dec), v == null ? "" : "%", d == null ? (sub || "") : `${arrow(d)}${sgn(d, 2, " p.p.")} em 12 meses`, c, `${nE}: ${F?.[key] == null ? "—" : nf(F[key], dec) + "%"} · ${ym(t)} · IF.data`); };
   return faixaInst({ i: ji, contra: rEsc(rs.esc).nome, falta: ji ? "" : "fora do IF.data nesta data", kpis: ji ? `<div class="kpis">
-    ${kpiBox("Carteira de crédito", biCart(ji.cart ?? ji.cartc), "", "", "flat", `${ym(t)} · IF.data`)}
+    ${kpiBox("Carteira do IF.data", biCart(ji.cart ?? ji.cartc), "", "base dos indicadores de risco", "flat", `${ym(t)} · IF.data, rel. 16`)}
     ${k("Inadimplência > 90 dias", "inad", 2, true)}${k("Ativos problemáticos (estágio 3)", "ap", 2, true)}
     ${k("Provisão sobre a carteira", "prov", 2, false, ji.cob == null ? "" : `cobertura ${nf(ji.cob, 0)}%`)}${k("Índice de Basileia", "basil", 1, false)}</div>` : "" });
 }
@@ -1163,7 +1163,7 @@ function renderRiscoRank() {
   el.innerHTML = `<header><div class="eyebrow">${esc(rEsc(rs.esc).nome)} · ${list.length} instituições · IF.data ${ym(R.ifd.ref)}</div><h3>Instituições por indicador de risco</h3></header>
     <div class="rank-tools"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${ord("ap", "Ativo probl. (E3)")}${ord("inad", "Inadimplência")}${ord("prov", "Provisão")}${ord("cob", "Cobertura")}${ord("basil", "Basileia")}${ord("cart", "Carteira")}</div></div>
     <input id="rbusca" type="search" placeholder="Buscar instituição ou CNPJ" value="${esc(rs.busca)}" aria-label="Buscar instituição"></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Carteira</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl. (E3)</th><th class="num">Provisão / cart.</th><th class="num">Cobertura</th><th class="num">Basileia</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Carteira (IF.data)</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl. (E3)</th><th class="num">Provisão / cart.</th><th class="num">Cobertura</th><th class="num">Basileia</th></tr></thead><tbody>
     ${pinaLinha(list, shown, i => i.id === INSTG, (i, k, c) => `<tr${c ? ` class="${c}"` : ""}><td><div class="inst-name"><span class="dot" style="background:${i.tipo === "coop" ? cor(rEsc(i.sistema || "outras")?.cor || "#A3ACA8") : instCorR(i)}"></span><span>${linkFicha(i.id, esc(i.curto))}${c.includes("pino") ? `<span class="tag">${k + 1}ª</span>` : ""}${i.central ? `<span class="tag">${i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small title="${esc(i.nome)}">${esc((i.nome || "").slice(0, 60))}${i.uf ? " · " + i.uf : ""}</small></span></div></td>
       <td class="num">${(i.cart ?? i.cartc) >= 1 ? "R$ " + nf(i.cart ?? i.cartc, 1) + " bi" : "R$ " + nf((i.cart ?? i.cartc) * 1000, 0) + " mi"}</td>${td(i.inad)}${td(i.ap)}${td(i.prov)}${td(i.cob, 0)}${td(i.basil, 1)}</tr>`) || `<tr><td colspan="7" class="empty">Nenhuma instituição encontrada.</td></tr>`}
     </tbody></table></div>
@@ -1211,7 +1211,7 @@ const PRESETS = [["Crescimento × risco", "cresc", "ap"], ["Rentabilidade × ris
 const pm = (id) => P.metricas.find(m => m.id === id);
 const pTri = () => ps.tri && P.meta.trimestres.includes(ps.tri) ? ps.tri : P.meta.trimestres[P.meta.trimestres.length - 1];
 const noUni = (i) => ps.uni === "top5d" ? i.escopos.some(e => e === "top5" || e === "digitais") : i.escopos.includes(ps.uni);
-const pFmt = (id, v) => v == null ? "—" : id === "cart" ? (v >= 1 ? "R$ " + nf(v, 1) + " bi" : "R$ " + nf(v * 1000, 0) + " mi") : nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%";
+const pFmt = (id, v) => v == null ? "—" : id === "cart" || id === "amp" || id === "cart_ifd" ? (v >= 1 ? "R$ " + nf(v, 1) + " bi" : "R$ " + nf(v * 1000, 0) + " mi") : nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%";
 const median = (a) => { const s = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); if (!s.length) return null; const k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 const quant = (a, q) => { const s = a.filter(v => v != null).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.round(q * (s.length - 1))))] : null; };
 function pCor(i) {
@@ -1290,7 +1290,7 @@ function mapaPos(pts, ref, o) {
 }
 function pctl(arr, v, melhor) { const s = arr.filter(x => x != null); if (v == null || !s.length) return null; const below = s.filter(x => x < v).length, eq = s.filter(x => x === v).length; let p = (below + eq / 2) / s.length * 100; return melhor === "baixo" ? 100 - p : p; }
 function fichaRapida(i, uni, t) {
-  const rows = P.metricas.filter(m => m.id !== "cart").map(m => { const v = i.s[t]?.[m.id], arr = uni.map(u => u.s[t]?.[m.id]), md = median(arr), pc = m.melhor === "neutro" ? null : pctl(arr, v, m.melhor);
+  const rows = P.metricas.filter(m => !["cart", "amp"].includes(m.id)).map(m => { const v = i.s[t]?.[m.id], arr = uni.map(u => u.s[t]?.[m.id]), md = median(arr), pc = m.melhor === "neutro" ? null : pctl(arr, v, m.melhor);
     const col = pc == null ? "var(--grafite-2)" : pc >= 66 ? "var(--up)" : pc <= 33 ? "var(--down)" : "var(--warn-ink)";
     return `<tr><td>${esc(m.nome)}</td><td class="num"><b>${pFmt(m.id, v)}</b></td><td class="num">${pFmt(m.id, md)}</td><td class="bar-cell">${pc == null ? `<small>sem ordem de melhor ou pior</small>` : `<span class="b" style="width:calc(${Math.max(3, pc)}% - 8px);background:${col}"></span>`}</td><td class="num">${pc == null ? "—" : nf(pc, 0)}</td></tr>`; }).join("");
   return block(`Ficha rápida · ${esc(i.curto)}`, `${ym(t)} · contra ${uni.length} instituições do grupo ${esc(rNome(ps.uni))}`,
@@ -1325,7 +1325,7 @@ function renderPos() {
         <div class="legend">${Object.entries(cont).map(([q, n]) => `<span>${esc(q)}: <b>${n}</b></span>`).join("")}${sem ? `<span>${sem} sem dado em algum dos eixos</span>` : ""}</div>
         <div class="meta">${esc(xm.desc)} ${esc(ymm.desc)} Mediana do grupo: ${pFmt(ps.x, ref.mx)} e ${pFmt(ps.y, ref.my)}. Escala cortada entre os percentis 2 e 98; pontos de fora aparecem na borda, com contorno tracejado. <a href="${esc(P.meta.url_ifd)}" target="_blank" rel="noopener">IF.data</a> · <a href="${esc(P.meta.url_cosif)}" target="_blank" rel="noopener">Cosif</a>, Banco Central.</div></section>
       <div class="grid2">${destI && destI.s[t] ? fichaRapida(destI, uni.length ? uni : [destI], t) : block("Ficha rápida", "Escolha uma instituição", `<p class="empty">Clique num círculo ou use o campo Instituição para ver a posição da instituição em todos os indicadores.</p>`)}
-      ${block("Instituições do grupo", `${ym(t)} · ordenadas pela carteira`, `<div class="tbl-wrap" style="max-height:560px;overflow-y:auto"><table><thead><tr><th>Instituição</th><th class="num">Carteira</th><th class="num">${esc(xm.nome)}</th><th class="num">${esc(ymm.nome)}</th><th>Quadrante</th></tr></thead><tbody>${rows}</tbody></table></div>`)}</div>
+      ${block("Instituições do grupo", `${ym(t)} · ordenadas pela carteira`, `<div class="tbl-wrap" style="max-height:560px;overflow-y:auto"><table><thead><tr><th>Instituição</th><th class="num">Op. de crédito</th><th class="num">${esc(xm.nome)}</th><th class="num">${esc(ymm.nome)}</th><th>Quadrante</th></tr></thead><tbody>${rows}</tbody></table></div>`)}</div>
       <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler o mapa</h3></header><div class="methods">
         <p><b>Bases.</b> IF.data (trimestral): carteira, inadimplência, ativos problemáticos (estágio 3), provisão, cobertura, Basileia, lucro, patrimônio líquido, ativo, captações, receitas e despesas. Balancetes Cosif do último mês do trimestre: participação do crédito rural. Cooperativas são singulares; bancos, conglomerados prudenciais. Cooperativas incorporadas entram na incorporadora em todos os trimestres.</p>
         <p><b>Indicadores.</b> ${P.metricas.map(m => `<b>${esc(m.nome)}</b>: ${esc(m.desc)}`).join(" ")}</p>
@@ -1704,7 +1704,7 @@ function safraDaInst(i) {             // soma as linhas do SICOR da instituiçã
    anos sempre entre o mesmo mês (junho contra junho). Lucro de 12 meses = os dois últimos semestres. */
 let H = null, Herr = "", carregandoH = false;
 function carregaH() { if (carregandoH) return; carregandoH = true; carregar("historico").then(d => { H = d; render(); }).catch(e => { Herr = e.message; render(); }); }
-const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira de crédito", "val", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
+const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira do IF.data", "val", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
   ["lucro", "Lucro ou sobras em 12 meses", "res", "alto"], ["roe", "ROE em 12 meses", "pct", "alto"], ["roa", "ROA em 12 meses", "pct", "alto"], ["solidez", "Índice de solidez (PL / ativo)", "pct", "alto"],
   ["basil", "Índice de Basileia", "pct", "alto"], ["credcapt", "Carteira sobre captações", "pct", "neutro"]];
 function hSerie(o, k) {                  // série do indicador, alinhada com H.meta.datas (null onde falta dado)
@@ -1774,7 +1774,7 @@ function blocoPosicoes(i) {          // posição no Brasil, no estado, no siste
   const univ = P.inst.filter(x => x.tipo === i.tipo && H.inst[x.id] && (coop || !/cooperativa|central|confedera/i.test(x.nome)));
   const SISN = Object.fromEntries(SIS.map(z => [z[0], z[1]]));
   const G = coop ? [["Brasil", () => true], [UFN[i.uf] || i.uf, x => x.uf === i.uf], [SISN[i.sistema] || null, x => x.sistema === i.sistema], [i.central ? rNome(i.central) : null, x => x.central === i.central]].filter(g => g[0]) : [["Bancos (conglomerados)", () => true]];
-  const IND = [["at", "Ativo total"], ["cart", "Carteira de crédito"], ["capt", "Captações"], ["pl", "Patrimônio líquido"], ["lucro", "Lucro ou sobras em 12 meses"]];
+  const IND = [["at", "Ativo total"], ["cart", "Carteira do IF.data"], ["capt", "Captações"], ["pl", "Patrimônio líquido"], ["lucro", "Lucro ou sobras em 12 meses"]];
   const val = new Map(IND.map(([k]) => [k, new Map(univ.map(x => [x.id, hSerie(H.inst[x.id], k)[last]]))]));
   const pos = (k, f) => { const M = val.get(k), v = M.get(i.id); if (v == null) return "—"; const l = univ.filter(f).map(x => M.get(x.id)).filter(x => x != null); return `<b>${l.filter(x => x > v).length + 1}ª</b> <small>de ${l.length}</small>`; };
   return block(`Posições · ${esc(i.curto)}`, `${ym(H.meta.ref)} · ${coop ? "entre as cooperativas singulares" : "entre os conglomerados bancários"} · 1ª = maior`,
@@ -1804,8 +1804,10 @@ function renderFicha() {
       return `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${fmtv ?? pFmt(id, v).replace("%", "")}<small>${id === "cart" || fmtv ? "" : "%"}</small></div><div class="chg ${col}">${pc == null ? (sub || "") : `percentil ${nf(pc, 0)} · mediana ${pFmt(id, median(arr))}`}</div><div class="src">${ym(t)} · ${id === "rural" ? "Cosif" : "IF.data"}</div></div>`; };
     const r12 = res ? qInstPer(res) : null;
     const kp = `<div class="kpis">
-      ${kv("Carteira de crédito", "cart", pFmt("cart", s.cart), s.cresc == null ? "" : `${sgn(s.cresc)} em 12 meses`)}
-      ${kv("Crescimento 12 meses", "cresc")}
+      ${(() => { const cI = precisa(["carteira"]) ? C.inst.find(x => x.id === i.id) : null, dt = cI ? ym(C.meta.refs.cosif) : ym(t);
+        const op = cI ? cI.tot : s.cart, am = cI ? cI.amp : s.amp, g1 = cI ? cI.cresc : s.cresc, g2 = cI ? cI.cresc_amp : s.cresc_amp;
+        return kpiBox("Operações de crédito", biCart(op), "", g1 == null ? "" : `${arrow(g1)}${sgn(g1)} em 12 meses`, cls(g1), `${dt} · balancete (conta 1600)`)
+          + kpiBox("Carteira ampliada", biCart(am), "", g2 == null ? "" : `${arrow(g2)}${sgn(g2)} em 12 meses`, cls(g2), `${dt} · balancete (1600 + 1810)`); })()}
       ${kv("Inadimplência > 90 dias", "inad")}
       ${kv("Ativos problemáticos (estágio 3)", "ap")}
       ${kv("Provisão sobre a carteira", "prov")}
@@ -1814,7 +1816,7 @@ function renderFicha() {
       ${kv("Eficiência", "efic")}
     </div>`;
     // percentis
-    const mets = P.metricas.filter(m => m.id !== "cart");
+    const mets = P.metricas.filter(m => !["cart", "amp"].includes(m.id));
     const prow = mets.map(m => { const arr = uni.map(u => u.s[t]?.[m.id]), v = s[m.id], md = median(arr), pc = m.melhor === "neutro" ? null : pctl(arr, v, m.melhor);
       const col = pc == null ? "var(--grafite-2)" : pc >= 66 ? "var(--up)" : pc <= 33 ? "var(--down)" : "var(--warn-ink)";
       const prev = P.meta.trimestres.filter(q => q < t && i.s[q]?.[m.id] != null).pop(), dv = prev != null && v != null ? v - i.s[prev][m.id] : null;
@@ -1931,11 +1933,11 @@ function renderFichaGrupo() {
     const kG = (lbl, id, src) => { const v = A[id], b = B?.[id];
       return kpiBox(lbl, pFmt(id, v).replace("%", ""), id === "cart" ? "" : "%", b == null ? "" : `${esc(pn)}: ${pFmt(id, b)}`, dirCls(id, v, b), `${ym(t)} · ${src || "IF.data"}`); };
     const kp = `<div class="kpis">
-      ${kpiBox("Carteira combinada", pFmt("cart", A.cart), "", A.cresc == null ? "" : `${sgn(A.cresc)} em 12 meses`, cls(A.cresc), `${ym(t)} · IF.data`)}
+      ${kpiBox("Operações de crédito combinadas", pFmt("cart", A.cart), "", A.cresc == null ? "" : `${sgn(A.cresc)} em 12 meses`, cls(A.cresc), `${ym(t)} · balancete (1600) · ampliada ${pFmt("amp", A.amp)}`)}
       ${kG("Inadimplência > 90 dias", "inad")}${kG("Ativos problemáticos (estágio 3)", "ap")}${kG("Provisão sobre a carteira", "prov")}
       ${kG("Basileia", "basil")}${kG("ROE do período, anualizado", "roe")}${kG("Eficiência", "efic")}${kG("Rural na carteira", "rural", "Cosif")}</div>`;
     // ---------- tabela de comparação
-    const mets = P.metricas.filter(m => m.id !== "cart");
+    const mets = P.metricas.filter(m => !["cart", "amp"].includes(m.id));
     const crow = mets.map(m => { const v = A[m.id], b = B?.[m.id], pv = prevQ ? P.agg[g][prevQ]?.[m.id] : null, arr = memT.map(i => i.s[t][m.id]);
       const d = v != null && b != null ? v - b : null, dq = v != null && pv != null ? v - pv : null;
       return `<tr><td>${esc(m.nome)}</td><td class="num"><b>${pFmt(m.id, v)}</b></td><td class="num">${pFmt(m.id, b)}</td><td class="num"><span class="${dirCls(m.id, v, b)}">${sgn(d, 1, " p.p.")}</span></td><td class="num">${sgn(dq, 1, " p.p.")}</td><td class="num">${pFmt(m.id, median(arr))}</td><td class="num">${pFmt(m.id, quant(arr, 0.25))} a ${pFmt(m.id, quant(arr, 0.75))}</td></tr>`; }).join("");
@@ -2019,7 +2021,7 @@ function renderFichaGrupo() {
     const lst = fsel.gall ? rows : rows.slice(0, 25);
     const memB = block(`${isCoopG ? "Cooperativas e instituições" : "Instituições"} do grupo`, `${ym(t)} · ${rows.length} com dados · ordem: ${G_ORD.find(x => x[0] === key)[1].toLowerCase()}`,
       `<div class="frow" style="margin-bottom:8px"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${G_ORD.map(([k, n]) => `<button type="button" data-gord="${k}" aria-pressed="${key === k}">${n}</button>`).join("")}</div></div></div>
-      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Instituição</th><th class="num">Carteira</th><th class="num">% do grupo</th><th class="num">Cresc. 12m</th><th class="num">Inad. > 90</th><th class="num">Ativos probl. (E3)</th><th class="num">Basileia</th><th class="num">ROE</th><th class="num">Lucro 12m</th><th class="num">Safra ${safraLbl(S0)}</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Instituição</th><th class="num">Op. de crédito</th><th class="num">% do grupo</th><th class="num">Cresc. 12m</th><th class="num">Inad. > 90</th><th class="num">Ativos probl. (E3)</th><th class="num">Basileia</th><th class="num">ROE</th><th class="num">Lucro 12m</th><th class="num">Safra ${safraLbl(S0)}</th></tr></thead><tbody>
       ${lst.map((r, k) => `<tr><td class="num">${k + 1}</td><td>${linkFicha(r.i.id, esc(r.i.curto))}</td><td class="num">${pFmt("cart", r.s.cart)}</td><td class="num">${cartT ? nf(r.s.cart / cartT * 100, 1) + "%" : "—"}</td><td class="num">${sgn(r.s.cresc)}</td><td class="num">${pFmt("inad", r.s.inad)}</td><td class="num">${pFmt("ap", r.s.ap)}</td><td class="num">${pFmt("basil", r.s.basil)}</td><td class="num">${pFmt("roe", r.s.roe)}</td><td class="num">${brlMi(r.lucro12)}</td><td class="num">${r.safra == null ? "—" : brl(r.safra, 1)}</td></tr>`).join("")}
       <tr><td></td><td><b>${esc(gn)} (combinado)</b></td><td class="num"><b>${pFmt("cart", A.cart)}</b></td><td class="num">100%</td><td class="num"><b>${sgn(A.cresc)}</b></td><td class="num"><b>${pFmt("inad", A.inad)}</b></td><td class="num"><b>${pFmt("ap", A.ap)}</b></td><td class="num"><b>${pFmt("basil", A.basil)}</b></td><td class="num"><b>${pFmt("roe", A.roe)}</b></td><td class="num"><b>${qa ? brlMi(lastP(qa.r12).lucro) : "—"}</b></td><td class="num"><b>${cp ? brl(sum4(cp.BR.a), 1) : "—"}</b></td></tr></tbody></table></div>
       ${rows.length > 25 ? `<button class="linkbtn" id="gmore" type="button">${fsel.gall ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${rows.length}`}</button>` : ""}`,
@@ -2103,13 +2105,14 @@ function renderCarteira() {
   try {
     const co = C.cosif, e = C.escopos.find(x => x.id === cs.esc), A = co[cs.esc] || [], S = co.sfn || [], l = lastP(A), ls = lastP(S), sfn = cs.esc === "sfn";
     if (!l) { $("#view").innerHTML = `<p class="empty">Sem atualização: os balancetes não trazem carteira para ${esc(e.nome)}.</p>`; return; }
-    const g = crescSerie(A), gs = crescSerie(S), gr = crescSerie(A, "rur"), grs = crescSerie(S, "rur");
+    const g = crescSerie(A), gs = crescSerie(S), gr = crescSerie(A, "rur"), grs = crescSerie(S, "rur"), gA = crescSerie(A, "amp"), gAs = crescSerie(S, "amp");
     const base = sfn ? co.coop : A, lb = lastP(base), lb12 = at12(base, lb.d), ls12 = at12(S, ls.d);
     const part = lb.tot / ls.tot * 100, part12 = lb12 && ls12 ? lb12.tot / ls12.tot * 100 : null;
     const sf = safraEsc(cs.esc), sfS = safraEsc("sfn");
     const fC = `${ym(l.d)} · Cosif${tagNovo(C.meta.novo_desde.cosif)}`, ref = (t) => sfn ? "" : `SFN: ${t} · `;
     const kp = `<div class="kpis">
-      ${kpiBox("Carteira de crédito", biCart(l.tot), "", `${arrow(g)}${sgn(g)} em 12 meses`, cls(g), `${ref(sgn(gs))}${fC}`)}
+      ${kpiBox("Operações de crédito", biCart(l.tot), "", `${arrow(g)}${sgn(g)} em 12 meses`, cls(g), `${ref(sgn(gs))}${fC}`)}
+      ${l.amp == null ? "" : kpiBox("Carteira ampliada", biCart(l.amp), "", `${arrow(gA)}${sgn(gA)} em 12 meses`, cls(gA), `${ref(sgn(gAs))}+ operações com característica de crédito · ${ym(l.d)} · Cosif`)}
       ${kpiBox(sfn ? "Cooperativas na carteira do SFN" : "Participação na carteira do SFN", nf(part, 2), "%", part12 == null ? "" : `${sgn(part - part12, 2, " p.p.")} em 12 meses`, part12 == null ? "flat" : cls(part - part12), `${ym(l.d)} · Cosif`)}
       ${kpiBox("Rural na carteira", nf(l.p_rur, 1), "%", `carteira rural ${biCart(l.rur)}`, "flat", `${ref(nf(ls.p_rur, 1) + "%")}${ym(l.d)} · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(gr).replace("%", ""), "%", `saldo ${biCart(l.rur)}`, cls(gr), `${ref(sgn(grs))}${ym(l.d)} · Cosif`)}
@@ -2120,7 +2123,8 @@ function renderCarteira() {
     const ci = INSTG ? C.inst.find(i => i.id === INSTG) : null, cI = ci ? corDe(ci) : null, membro = ci && !sfn && ci.escopos.includes(cs.esc), sfI = ci ? safraDe(INSTG) : null, nE = esc(e.nome);
     const fx = faixaInst({ i: ci, contra: e.nome, falta: INSTG && !ci ? "sem balancete Cosif publicado nesta data (a aba usa a carteira dos balancetes)" : "",
       meta: ci && !membro && !sfn ? `Fora do recorte ${nE}: os números do recorte servem só de referência.` : "", kpis: ci ? `<div class="kpis">
-      ${kpiBox("Carteira de crédito", biCart(ci.tot), "", `${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · ${ym(l.d)} · Cosif`)}
+      ${kpiBox("Operações de crédito", biCart(ci.tot), "", `${arrow(ci.cresc)}${sgn(ci.cresc)} em 12 meses`, cls(ci.cresc), `${nE}: ${sgn(g)} · ${ym(l.d)} · Cosif`)}
+      ${ci.amp == null ? "" : kpiBox("Carteira ampliada", biCart(ci.amp), "", ci.cresc_amp == null ? "" : `${arrow(ci.cresc_amp)}${sgn(ci.cresc_amp)} em 12 meses`, cls(ci.cresc_amp), `${nE}: ${sgn(gA)} · + operações com característica de crédito`)}
       ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(ci.tot / (membro ? l.tot : ls.tot) * 100, 2), "%", membro ? `${nf(ci.tot / ls.tot * 100, 3)}% do SFN` : "", "flat", `saldo da conta 1600 · ${ym(l.d)} · Cosif`)}
       ${kpiBox("Rural na carteira", nf(ci.p_rur, 1), "%", `carteira rural ${biCart(ci.rur)}`, "flat", `${nE}: ${nf(l.p_rur, 1)}% · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(ci.cresc_rur).replace("%", ""), ci.cresc_rur == null ? "" : "%", "", cls(ci.cresc_rur), `${nE}: ${sgn(gr)} · Cosif`)}
@@ -2135,7 +2139,7 @@ function renderCarteira() {
     const gI = ids.map(id => ({ name: C.escopos.find(x => x.id === id).nome, v: crescSerie(co[id]), c: cor(C.escopos.find(x => x.id === id).cor), sel: id === cs.esc })).concat(ci ? [{ name: ci.curto, v: ci.cresc, c: cI, sel: true }] : []);
     const inst = C.inst.filter(i => sfn || i.escopos.includes(cs.esc)).filter(i => i.cresc != null);
     const ordI = inst.slice().sort((a, b) => b.tot - a.tot), top = ordI.slice(0, 15), totE = inst.reduce((s_, i) => s_ + i.tot, 0);
-    const instRows = pinaLinha(ordI, top, i => i.id === INSTG, (i, k, c) => `<tr${c ? ` class="${c}"` : ""}><td><div class="inst-name"><span class="dot" style="background:${instCor2(i)}"></span><span>${linkFicha(i.id, esc(i.curto))}${c.includes("pino") ? `<span class="tag">${k + 1}ª maior</span>` : ""}<small>${esc(i.nome.slice(0, 44))}${i.uf ? " · " + i.uf : ""}</small></span></div></td><td class="num">${biCart(i.tot)}</td><td class="num">${totE ? nf(i.tot / totE * 100, 1) + "%" : "—"}</td><td class="num ${cls(i.cresc)}">${sgn(i.cresc)}</td>${PARTS.slice(0, 4).map(([k]) => `<td class="num">${nf(i[k], 0)}%</td>`).join("")}</tr>`);
+    const instRows = pinaLinha(ordI, top, i => i.id === INSTG, (i, k, c) => `<tr${c ? ` class="${c}"` : ""}><td><div class="inst-name"><span class="dot" style="background:${instCor2(i)}"></span><span>${linkFicha(i.id, esc(i.curto))}${c.includes("pino") ? `<span class="tag">${k + 1}ª maior</span>` : ""}<small>${esc(i.nome.slice(0, 44))}${i.uf ? " · " + i.uf : ""}</small></span></div></td><td class="num">${biCart(i.tot)}</td><td class="num">${biCart(i.amp)}</td><td class="num">${totE ? nf(i.tot / totE * 100, 1) + "%" : "—"}</td><td class="num ${cls(i.cresc)}">${sgn(i.cresc)}</td>${PARTS.slice(0, 4).map(([k]) => `<td class="num">${nf(i[k], 0)}%</td>`).join("")}</tr>`);
     const lC = `<a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif, Banco Central</a>`;
     $("#view").innerHTML = `<div><div class="eyebrow">Cosif ${ym(C.meta.refs.cosif)} · SICOR até ${dmy(D.meta.ref)}</div><h2>Perfil da carteira · ${esc(e.nome)}</h2>
       <p class="lede">Tamanho, crescimento e composição da carteira de ${esc(e.nome)}, com o SFN como referência. Saldo, concessões e modalidades do sistema estão na <a href="#visao">Visão geral do SFN</a>.</p></div>
@@ -2144,7 +2148,7 @@ function renderCarteira() {
         ${block("Crescimento da carteira em 12 meses", `${ym(C.meta.refs.cosif)} contra ${ym(C.meta.ant)} · operações de crédito`, divergingBars(gI, { label: "Crescimento por escopo" }), `Conta 1600 dos balancetes. ${lC}`)}</div>
       ${blocoShare(co, e, lC)}
       ${block("Composição da carteira", `% das operações de crédito · ${ym(C.meta.refs.cosif)}`, stack100(rows, PARTS, { label: "Composição da carteira" }), `Contas 1610, 1620, 1630 e 1640 sobre 1600 · ${lC}`)}
-      ${block(`Maiores carteiras · ${esc(e.nome)}`, `${ym(C.meta.refs.cosif)} · ${inst.length} instituições · crescimento e composição`, `<div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Carteira</th><th class="num">% do grupo</th><th class="num">12 meses</th><th class="num">Empr.</th><th class="num">Financ.</th><th class="num">Rural</th><th class="num">Imob.</th></tr></thead><tbody>${instRows}</tbody></table></div>`, `As 15 maiores. Ranking completo na aba Rankings; o grupo somado, na Ficha (grupo combinado). ${lC}`)}`;
+      ${block(`Maiores carteiras · ${esc(e.nome)}`, `${ym(C.meta.refs.cosif)} · ${inst.length} instituições · crescimento e composição`, `<div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Op. de crédito</th><th class="num">Ampliada</th><th class="num">% do grupo</th><th class="num">12 meses</th><th class="num">Empr.</th><th class="num">Financ.</th><th class="num">Rural</th><th class="num">Imob.</th></tr></thead><tbody>${instRows}</tbody></table></div>`, `As 15 maiores. Operações de crédito: conta 1600 do balancete; ampliada: soma a conta 1810 (operações com característica de concessão de crédito, como títulos de crédito e avais honrados), mesmo conceito do campo Carteira de Crédito do Resumo do IF.data. As duas líquidas da perda esperada. Ranking completo na aba Rankings; o grupo somado, na Ficha (grupo combinado). ${lC}`)}`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
@@ -2216,14 +2220,14 @@ function renderRural() {
 /* ===================== Aba Rankings ===================== */
 const rks = { uni: "crediminas", ind: "safra", dir: "desc", n: 25 };
 const IND = [
-  ["Tamanho e crescimento", [["cart", "Carteira de crédito (IF.data)"], ["cresc", "Crescimento da carteira em 12 meses"], ["capt_cresc", "Crescimento das captações em 12 meses"]]],
+  ["Tamanho e crescimento", [["cart", "Operações de crédito (balancete)"], ["amp", "Carteira ampliada (balancete)"], ["cresc", "Crescimento das operações de crédito em 12 meses"], ["cresc_amp", "Crescimento da carteira ampliada em 12 meses"], ["capt_cresc", "Crescimento das captações em 12 meses"]]],
   ["Crédito rural", [["safra", "Contratação na safra corrente (SICOR)"], ["safra_var", "Contratação: variação sobre o mesmo ponto"], ["rur", "Carteira rural (Cosif)"], ["cresc_rur", "Crescimento da carteira rural em 12 meses"], ["p_rur", "Rural na carteira (%)"]]],
   ["Risco", [["inad", "Inadimplência > 90 dias"], ["ap", "Ativos problemáticos (estágio 3)"], ["cob", "Cobertura dos ativos problemáticos"], ["basil", "Basileia"]]],
   ["Resultado", [["lucro", "Lucro ou sobras em 12 meses"], ["roe12", "ROE em 12 meses (balancetes)"], ["roa", "ROA anualizado"], ["efic", "Eficiência"], ["d_capt", "Captação / receita"], ["d_prov", "Provisão / receita"]]],
 ];
 const INDN = Object.fromEntries(IND.flatMap(([, l]) => l));
 const MENOR_MELHOR = ["inad", "ap", "efic", "d_capt", "d_prov"];
-const PCT_IND = ["cresc", "capt_cresc", "safra_var", "cresc_rur", "p_rur", "inad", "ap", "cob", "basil", "roe12", "roa", "efic", "d_capt", "d_prov"];
+const PCT_IND = ["cresc", "cresc_amp", "capt_cresc", "safra_var", "cresc_rur", "p_rur", "inad", "ap", "cob", "basil", "roe12", "roa", "efic", "d_capt", "d_prov"];
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-kuni],[data-kdir],[data-kn]"); if (!b) return;
   if (b.dataset.kuni) rks.uni = b.dataset.kuni; if (b.dataset.kdir) rks.dir = b.dataset.kdir; if (b.dataset.kn) rks.n = +b.dataset.kn;
@@ -2232,7 +2236,7 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("change", (ev) => { if (ev.target.id === "kind") { rks.ind = ev.target.value; rks.dir = MENOR_MELHOR.includes(rks.ind) ? "asc" : "desc"; try { localStorage.setItem("rank-filtros", JSON.stringify(rks)); } catch (e) {} render(); } });
 function valorRank(i, ind, cache) {
   const t = P.meta.ref, s = i.s[t] || {};
-  if (["cart", "cresc", "capt_cresc", "inad", "ap", "cob", "basil", "roa", "efic"].includes(ind)) return s[ind];
+  if (["cart", "amp", "cresc", "cresc_amp", "capt_cresc", "inad", "ap", "cob", "basil", "roa", "efic"].includes(ind)) return s[ind];
   if (["lucro", "roe12", "d_capt", "d_prov"].includes(ind)) { const r = cache.res.get(i.id); return r ? r.r12[ind === "roe12" ? "roe" : ind] : null; }
   if (["rur", "cresc_rur", "p_rur"].includes(ind)) { const c = cache.cart.get(i.id); return c ? c[ind] : null; }
   if (ind === "safra" || ind === "safra_var") { const sf = cache.saf.get(i.id); if (!sf) return null; const a = sf.z.BR[sf.S0]; const tot = sum4(a.a); return ind === "safra" ? tot : (a.p >= 1 ? pct(tot, a.p) : null); }
@@ -2249,7 +2253,7 @@ function pontosAtencao(uni) {            // critérios objetivos sobre dados pú
     if (s.cresc != null && s.cresc < -10) f.push(`carteira ${sgn(s.cresc)} em 12 meses`);
     return { i, f }; }).filter(x => x.f.length).sort((a, b) => b.f.length - a.f.length || (b.i.s[t].cart - a.i.s[t].cart));
   return block("Pontos de atenção", `${esc(rNome(rks.uni))} · ${ym(t)} · ${grp.length} instituições · ${flags.length} com algum critério`,
-    `<div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table><thead><tr><th>Instituição</th><th class="num">Carteira</th><th>Critérios atingidos</th></tr></thead><tbody>${flags.map(x => `<tr><td>${linkFicha(x.i.id, esc(x.i.curto))}</td><td class="num">${pFmt("cart", x.i.s[t].cart)}</td><td>${x.f.map(esc).join("; ")}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">Nenhuma instituição atinge os critérios.</td></tr>`}</tbody></table></div>`,
+    `<div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table><thead><tr><th>Instituição</th><th class="num">Op. de crédito</th><th>Critérios atingidos</th></tr></thead><tbody>${flags.map(x => `<tr><td>${linkFicha(x.i.id, esc(x.i.curto))}</td><td class="num">${pFmt("cart", x.i.s[t].cart)}</td><td>${x.f.map(esc).join("; ")}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">Nenhuma instituição atinge os critérios.</td></tr>`}</tbody></table></div>`,
     `Critérios: ativos problemáticos acima do 3º quartil do grupo (${nf(lim.ap, 1)}%) e maiores que no trimestre anterior; Basileia abaixo de 15%; resultado de 12 meses negativo; carteira caindo mais de 10% em 12 meses. IF.data e Cosif (resultado).`);
 }
 function renderRankings() {
@@ -2286,7 +2290,7 @@ function renderRankings() {
       fx = faixaInst({ i: pI, contra: rNome(rks.uni), falta: !pI ? "fora do IF.data nesta data" : !ok ? `sem dado de ${INDN[rks.ind].toLowerCase()}` : "", meta: noG ? "" : `Fora do grupo ${esc(rNome(rks.uni))}: a posição mostra onde a instituição ficaria.`, kpis: ok ? `<div class="kpis">
         ${kpiBox(noG ? "Posição no grupo" : "Posição contra o grupo", `${pos}ª`, "", `de ${lst.length + (noG ? 0 : 1)} · ${rks.dir === "asc" ? "menor primeiro" : "maior primeiro"}`, "flat", esc(INDN[rks.ind]))}
         ${kpiBox(esc(INDN[rks.ind]), fmtV(vI), "", md == null ? "" : `${vI >= md ? "acima" : "abaixo"} da mediana`, "flat", `mediana do grupo: ${md == null ? "—" : fmtV(md)}`)}
-        ${kpiBox("Carteira", pFmt("cart", pI.s[P.meta.ref]?.cart), "", "", "flat", `${ym(P.meta.ref)} · IF.data`)}</div>` : "" }); }
+        ${kpiBox("Operações de crédito", pFmt("cart", pI.s[P.meta.ref]?.cart), "", `ampliada ${pFmt("amp", pI.s[P.meta.ref]?.amp)}`, "flat", `${ym(P.meta.ref)} · balancete`)}</div>` : "" }); }
     const fonte = { safra: "SICOR", safra_var: "SICOR", rur: "Cosif", cresc_rur: "Cosif", p_rur: "Cosif", lucro: "Cosif (12 meses)", roe12: "Cosif (12 meses)", d_capt: "Cosif (12 meses)", d_prov: "Cosif (12 meses)" }[rks.ind] || "IF.data";
     const refF = fonte === "SICOR" ? `até ${dmy(D.meta.ref)}` : fonte.startsWith("Cosif") ? ym(fonte.includes("12") ? Q.meta.ref : C.meta.refs.cosif) : ym(P.meta.ref);
     const linhaR = (x, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${instCor2(x.i)}"></span><span>${linkFicha(x.i.id, esc(x.i.curto))}${x.i.central ? `<span class="tag">${x.i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small>${esc(x.i.nome.slice(0, 50))}${x.i.uf ? " · " + x.i.uf : ""}</small></span></div></td><td class="num"><b>${fmtV(x.v)}</b></td><td class="num">${md == null ? "—" : (x.v >= md ? "acima" : "abaixo")}</td><td class="num">${pFmt("cart", x.i.s[P.meta.ref]?.cart)}</td></tr>`;
@@ -2295,7 +2299,7 @@ function renderRankings() {
       <p class="lede">Escolha o grupo e o indicador. A linha tracejada marca a mediana do grupo (${md == null ? "—" : fmtV(md)}). Clique no nome para abrir a ficha.</p></div>
       ${fx}${block(`${esc(INDN[rks.ind])}`, `${rks.dir === "asc" ? "Menor primeiro" : "Maior primeiro"} · ${shown.length} de ${lst.length}`, chart, `${fonte}, ${refF}. Métodos na aba Fontes e metodologia.`)}
       ${pontosAtencao(uni)}
-      ${block("Tabela completa", `${lst.length} instituições`, `<div class="tbl-wrap" style="max-height:640px;overflow-y:auto"><table><thead><tr><th class="num">#</th><th>Instituição</th><th class="num">${esc(INDN[rks.ind])}</th><th class="num">Mediana</th><th class="num">Carteira</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
+      ${block("Tabela completa", `${lst.length} instituições`, `<div class="tbl-wrap" style="max-height:640px;overflow-y:auto"><table><thead><tr><th class="num">#</th><th>Instituição</th><th class="num">${esc(INDN[rks.ind])}</th><th class="num">Mediana</th><th class="num">Op. de crédito</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
@@ -2944,7 +2948,7 @@ const listaP = () => P.inst.map(i => ({ id: i.id, curto: i.curto, nome: i.nome, 
 const qIds = () => [...P.escopos.map(e => e.id), "top5"].filter(id => RECORTES.has(id));
 const QNOME = new Proxy({}, { get: (_, id) => typeof id === "string" && P && qIds().includes(id) ? (id === "sfn" ? "SFN (todas)" : rNome(id)) : undefined });
 // id, título, unidade (val = R$ e variação %; pct = % e variação em p.p.), melhor (alto/baixo/neutro), fonte
-const QCOL = [["at", "Ativo total", "val", "alto", "IF.data"], ["cart", "Carteira de crédito", "val", "alto", "IF.data"], ["capt", "Captações", "val", "alto", "IF.data"], ["pl", "Patrimônio líquido", "val", "alto", "IF.data"],
+const QCOL = [["at", "Ativo total", "val", "alto", "IF.data"], ["cart", "Operações de crédito", "val", "alto", "balancete"], ["amp", "Carteira ampliada", "val", "alto", "balancete"], ["capt", "Captações", "val", "alto", "IF.data"], ["pl", "Patrimônio líquido", "val", "alto", "IF.data"],
   ["res", "Resultado do período", "res", "alto", "Cosif"], ["rural", "Rural na carteira", "pct", "neutro", "Cosif"], ["inad", "Inad. > 90 dias", "pct", "baixo", "IF.data"], ["ap", "Ativos probl. (estágio 3)", "pct", "baixo", "IF.data"],
   ["prov", "IPROV", "pct", "baixo", "IF.data"], ["cob", "Cobertura", "pct", "alto", "IF.data"], ["basil", "Basileia", "pct", "alto", "IF.data"],
   ["roe", "ROE", "pct", "alto", "IF.data"], ["roa", "ROA", "pct", "alto", "IF.data"], ["efic", "Eficiência", "pct", "baixo", "IF.data"]];
@@ -3401,14 +3405,15 @@ const rcSemLbl = (s) => `${s.slice(5) === "06" ? "1º sem" : "2º sem"}/${s.slic
 function rcPerdaInst(i, s, bx, q) {         // i: instituição da posição (IF.data); bx: baixas.json; q: resultados (para a recuperação)
   const b = bx?.s?.[s]; if (!b) return null;
   const Q3 = (d) => i.s?.[d], t = Q3(s), t3 = Q3(backM(s, 3)), t6 = Q3(rcSemAnt(s));
-  if (!t?.cart) return null;
-  const carts = [t6?.cart, t3?.cart, t.cart].filter(v => v > 0), cm = carts.reduce((a, v) => a + v, 0) / carts.length * 1000;     // R$ mi
-  const bm = b.b / 1000, npl = (o) => o && o.cart > 0 && o.inad != null ? o.inad / 100 * o.cart * 1000 : null;
+  const ci = (o) => o?.cart_ifd ?? o?.cart;     // carteira do IF.data (rel. 16): mesma base da inadimplência
+  if (!ci(t)) return null;
+  const carts = [ci(t6), ci(t3), ci(t)].filter(v => v > 0), cm = carts.reduce((a, v) => a + v, 0) / carts.length * 1000;     // R$ mi
+  const bm = b.b / 1000, npl = (o) => o && ci(o) > 0 && o.inad != null ? o.inad / 100 * ci(o) * 1000 : null;
   const n0 = npl(t6), n1 = npl(t);
   let rec = null;
   if (q?.m) { const ms = Q.meta.meses, ir = Q.meta.m_campos.indexOf("recup"), fim = ms.indexOf(s);
     if (fim >= 5 && ir >= 0) rec = ms.slice(fim - 5, fim + 1).reduce((a, _, k) => a + (q.m[fim - 5 + k]?.[ir] || 0), 0); }
-  return { b: bm, cm, c0: t6?.cart > 0 ? t6.cart * 1000 : null, n0, n1, rec, p: b };
+  return { b: bm, cm, c0: ci(t6) > 0 ? ci(t6) * 1000 : null, n0, n1, rec, p: b };
 }
 function rcPerda(e) {
   if (!BX) { if (!BXerr) carregaBX(); return `<h3 class="sec-h">Perda efetiva: baixas, formação de inadimplência e recuperação</h3><p class="empty">${/HTTP 404/.test(BXerr) ? "Carga inicial em andamento: a rotina está lendo as baixas para prejuízo nas notas explicativas. Os números aparecem aqui quando a primeira parte for publicada." : BXerr ? `As baixas não carregaram (${esc(BXerr)}).` : "Carregando as baixas para prejuízo…"}</p>`; }

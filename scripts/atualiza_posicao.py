@@ -5,7 +5,8 @@ Uso:
 
 Gera <pasta_saida>/posicao.json: indicadores trimestrais por instituição (cooperativas singulares e
 conglomerados prudenciais) e por escopo, a partir de jun/2025 menos 3 trimestres (início da Res. 4.966):
-- IF.data: carteira (rel. 16), crescimento em 12 meses, inadimplência, ativos problemáticos, provisão e cobertura
+- Cosif: carteira (operações de crédito, conta 1600; ampliada, contas 1600 e 1810) e crescimento em 12 meses.
+- IF.data: carteira do rel. 16 (cart_ifd, base de inadimplência, AP e provisão), inadimplência, ativos problemáticos, provisão e cobertura
   (rel. 2), Basileia (rel. 5), ROE, ROA, eficiência e composição da receita (rel. 1 e 4), captações.
 - Cosif (balancete do mês do trimestre): estágios 2 e 3 e participação do crédito rural na carteira.
 Cooperativas incorporadas são somadas na incorporadora em todos os trimestres.
@@ -100,8 +101,10 @@ def escopos_banco(cod, nome):
 ESCOPOS = lista_escopos()
 
 METRICAS = [
-    ("cart", "Carteira de crédito", "R$ bi", "neutro", "Total da carteira de instrumentos financeiros (IF.data, rel. 16)."),
-    ("cresc", "Crescimento da carteira em 12 meses", "%", "alto", "Variação da carteira sobre o mesmo trimestre do ano anterior; só a partir de mar/26, para não misturar critérios de antes da Res. 4.966."),
+    ("cart", "Operações de crédito", "R$ bi", "neutro", "Operações de crédito do balancete (Cosif, conta 1600), líquidas da perda esperada, no mês do trimestre."),
+    ("amp", "Carteira ampliada", "R$ bi", "neutro", "Operações de crédito mais operações com característica de concessão de crédito (Cosif, contas 1600 e 1810), líquidas da perda esperada. É o conceito do campo Carteira de Crédito do Resumo do IF.data."),
+    ("cresc", "Crescimento das operações de crédito em 12 meses", "%", "alto", "Variação da conta 1600 do balancete sobre o mesmo mês do ano anterior; a partir de jan/26 (plano de contas novo desde jan/25)."),
+    ("cresc_amp", "Crescimento da carteira ampliada em 12 meses", "%", "alto", "Variação das contas 1600 e 1810 do balancete sobre o mesmo mês do ano anterior; a partir de jan/26."),
     ("inad", "Inadimplência > 90 dias", "%", "baixo", "Inadimplência sobre a carteira (IF.data, rel. 16)."),
     ("ap", "Ativos problemáticos (estágio 3)", "%", "baixo", "Ativos problemáticos sobre a carteira (IF.data, rel. 16); medida do estágio 3 do crédito. Os estágios do Cosif não separam o crédito dos demais ativos financeiros e ficam fora do painel."),
     ("prov", "Provisão sobre a carteira", "%", "baixo", "Perda esperada sobre o valor bruto das operações de crédito (IF.data, rel. 2)."),
@@ -168,7 +171,7 @@ for am in tri:
         elif tipo == "banco": INFO[c] = ("banco", nome)
 
 # ---------- Cosif: estágios e rural no mês de cada trimestre ----------
-CONTAS = {"1600000007": "cos_cart", "1630000008": "cos_rural", "3311000002": "e1", "3312000001": "e2", "3313000000": "e3",
+CONTAS = {"1600000007": "cos_cart", "1810000000": "cos_occ", "1630000008": "cos_rural", "3311000002": "e1", "3312000001": "e2", "3313000000": "e3",
           "3314000009": "sn", "3315000008": "sp"}
 COS = {}
 for am in validos:
@@ -194,10 +197,13 @@ for am in validos:
 def ano_atras(am): return f"{int(am[:4]) - 1}{am[4:]}"
 r2 = lambda x, d=2: None if x is None else round(x, d)
 
-def met(am, v, vant, cs):
+def met(am, v, vant, cs, csa=None):
     fat = 2 if am[4:] in ("06", "12") else 4               # lucro de jun/dez é semestral; de mar/set, trimestral
     cart = v["cart"]; base = sum(cs.get(k, 0) for k in ("e1", "e2", "e3", "sn", "sp")) if cs else 0
-    out = {"cart": r2(cart / 1e9, 3),
+    cb, ca = cs.get("cos_cart") if cs else None, (csa or {}).get("cos_cart")
+    amp, ampa = (cb + cs.get("cos_occ", 0)) if cb else None, (ca + csa.get("cos_occ", 0)) if ca else None
+    out = {"cart": r2(cb / 1e9, 3) if cb else None, "amp": r2(amp / 1e9, 3) if amp else None,      # balancete: operações de crédito (1600) e + 1810
+           "cart_ifd": r2(cart / 1e9, 3),                                                           # IF.data rel. 16: base de inadimplência, AP e provisão
            "inad": r2(v["inad"] / cart * 100) if cart else None, "ap": r2(v["ap"] / cart * 100) if cart else None,
            "prov": r2(v["pe"] / v["bruto"] * 100) if v["bruto"] else None, "cob": r2(v["pe"] / v["ap"] * 100, 1) if v["ap"] else None,
            "basil": r2(v["pr"] / v["rwa"] * 100, 1) if v["rwa"] else None,
@@ -208,7 +214,9 @@ def met(am, v, vant, cs):
            "e2": r2(cs.get("e2", 0) / base * 100) if base else None, "e3": r2(cs.get("e3", 0) / base * 100) if base else None,
            "simp": r2((cs.get("sn", 0) + cs.get("sp", 0)) / base * 100, 0) if base else None,
            "rural": r2(cs.get("cos_rural", 0) / cs["cos_cart"] * 100, 1) if cs and cs.get("cos_cart") else None,
-           "cresc": r2((cart / vant["cart"] - 1) * 100, 1) if vant and vant["cart"] > 0 and cart > 0 else None,
+           "cresc": r2((cb / ca - 1) * 100, 1) if cb and ca else None,
+           "cresc_amp": r2((amp / ampa - 1) * 100, 1) if amp and ampa else None,
+           "cresc_ifd": r2((cart / vant["cart"] - 1) * 100, 1) if vant and vant["cart"] > 0 and cart > 0 else None,
            "capt_cresc": r2((v["capt"] / vant["capt"] - 1) * 100, 1) if vant and vant["capt"] > 0 else None,
            "lucro": r2(v["lucro"] / 1e6, 1), "pl": r2(v["pl"] / 1e9, 3),
            "at": r2(v["ativo"] / 1e9, 3), "capt": r2(v["capt"] / 1e9, 3)}       # ativo total e captações, R$ bi (quadro de indicadores)
@@ -222,8 +230,8 @@ for c, (tipo, nome) in INFO.items():
     for am in validos:
         v = BASE.get((am, c))
         if not v or not v["cart"]: continue
-        s[am[:4] + "-" + am[4:]] = met(am, v, BASE.get((ano_atras(am), c)), COS.get((am, c), {}))
-    if not s or max(x["cart"] for x in s.values()) < 0.0005: continue   # carteira mínima de R$ 0,5 mi
+        s[am[:4] + "-" + am[4:]] = met(am, v, BASE.get((ano_atras(am), c)), COS.get((am, c), {}), COS.get((ano_atras(am), c)))
+    if not s or max(x["cart_ifd"] for x in s.values()) < 0.0005: continue   # carteira mínima de R$ 0,5 mi
     r = {"id": c, "tipo": tipo, "nome": nome, "escopos": sc, "s": s}
     if tipo == "coop":
         r.update({"curto": curto(c, nome), "sistema": sistema(c, nome), "central": central(c), "uf": coop.get(c, {}).get("UF", "")})
@@ -235,7 +243,7 @@ for c, (tipo, nome) in INFO.items():
 PRESENTES = {e for r in inst for e in r["escopos"]} | {"sfn"}
 agg = {e: {} for e, *_ in ESCOPOS if e in PRESENTES}
 for am in validos:
-    T = collections.defaultdict(lambda: [collections.Counter(), collections.Counter(), collections.Counter()])
+    T = collections.defaultdict(lambda: [collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()])
     for r in inst:
         b, ba, cs = BASE.get((am, r["id"])), BASE.get((ano_atras(am), r["id"])), COS.get((am, r["id"]), {})
         for e in set(r["escopos"]) | {"sfn"}:
@@ -243,9 +251,9 @@ for am in validos:
             t = T[e]
             if b: t[0].update(b)
             if ba: t[1].update(ba)
-            t[2].update(cs)
-    for e, (tot, tant, tcs) in T.items():
-        if tot["cart"]: agg[e][am[:4] + "-" + am[4:]] = met(am, tot, tant if tant["cart"] else None, tcs)
+            t[2].update(cs); t[3].update(COS.get((ano_atras(am), r["id"]), {}))
+    for e, (tot, tant, tcs, tcsa) in T.items():
+        if tot["cart"]: agg[e][am[:4] + "-" + am[4:]] = met(am, tot, tant if tant["cart"] else None, tcs, tcsa)
 
 ref = validos[-1][:4] + "-" + validos[-1][4:]
 if SE_MUDOU and ANT and ANT["meta"].get("ref") == ref:
