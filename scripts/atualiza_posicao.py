@@ -162,7 +162,7 @@ for am in tri:
         receita = (g(v4, "#k") - g(v4, "#f")) + g(v4, "#l") + g(v4, "#m") + g(v4, "#n") + g(v4, "#t")
         val = collections.Counter({
             "cart": g(v16, "Total Geral"), "inad": g(v16, "Inadimplência"), "ap": g(v16, "Ativos problemáticos"),
-            "bruto": abs(g(v2, "#e1")), "pe": abs(g(v2, "#e2")), "pr": g(v5, "#e"), "rwa": g(v5, "#j"),
+            "bruto": abs(g(v2, "#e1")), "pe": abs(g(v2, "#e2")), "occ_bru": abs(g(v2, "#g1")), "occ_pe": abs(g(v2, "#g2")), "pr": g(v5, "#e"), "rwa": g(v5, "#j"),
             "pl": g(v1, "Patrimônio Líquido"), "ativo": g(v1, "Ativo Total"), "lucro": g(v1, "Lucro Líquido"), "capt": g(v1, "Captações"),
             "desp_adm": abs(g(v4, "#o")) + abs(g(v4, "#p")), "receita": receita, "rec_cred": g(v4, "#c"), "rec_bruta": sum(max(0.0, g(v4, k)) for k in ("#c", "#a", "#b", "#d", "#e", "#l1", "#m", "#n", "#t")),
             "rec_tes": g(v4, "#a") + g(v4, "#b"), "rec_serv": g(v4, "#m") + g(v4, "#n") + g(v4, "#l"), "rec_out": g(v4, "#t")})
@@ -203,7 +203,11 @@ def met(am, v, vant, cs, csa=None):
     cb, ca = cs.get("cos_cart") if cs else None, (csa or {}).get("cos_cart")
     amp, ampa = (cb + cs.get("cos_occ", 0)) if cb else None, (ca + csa.get("cos_occ", 0)) if ca else None
     out = {"cart": r2(cb / 1e9, 3) if cb else None, "amp": r2(amp / 1e9, 3) if amp else None,      # balancete: operações de crédito (1600) e + 1810
-           "cart_ifd": r2(cart / 1e9, 3),                                                           # IF.data rel. 16: base de inadimplência, AP e provisão
+           "cart_ifd": r2(cart / 1e9, 3),
+           "cart_bru": r2(v["bruto"] / 1e9, 3) if v["bruto"] else None, "cart_pe": r2(v["pe"] / 1e9, 3) if v["bruto"] else None,   # IF.data rel. 2: e1 e e2
+           # rel. 2: e1 + g1; sem g1 com saldo na conta 1810, o campo não bateu: fica sem valor em vez de mostrar só e1
+           "amp_bru": r2((v["bruto"] + v["occ_bru"]) / 1e9, 3) if v["bruto"] and (v["occ_bru"] or not (cs or {}).get("cos_occ")) else None,
+           "amp_pe": r2((v["pe"] + v["occ_pe"]) / 1e9, 3) if v["bruto"] and (v["occ_bru"] or not (cs or {}).get("cos_occ")) else None,                                                           # IF.data rel. 16: base de inadimplência, AP e provisão
            "inad": r2(v["inad"] / cart * 100) if cart else None, "ap": r2(v["ap"] / cart * 100) if cart else None,
            "prov": r2(v["pe"] / v["bruto"] * 100) if v["bruto"] else None, "cob": r2(v["pe"] / v["ap"] * 100, 1) if v["ap"] else None,
            "basil": r2(v["pr"] / v["rwa"] * 100, 1) if v["rwa"] else None,
