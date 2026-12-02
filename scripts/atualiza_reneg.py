@@ -94,7 +94,10 @@ SAF = json.load(open(os.path.join(OUT, "safra.json")))
 ESC = {i["cnpj"]: ["sfn"] + i.get("escopos", []) for i in SAF["inst"]}
 NOME = {i["cnpj"]: {k: i[k] for k in ("nome", "curto", "numero", "tipo", "sistema", "uf") if i.get(k)} for i in SAF["inst"]}
 ids_ok = {e["id"] for e in SAF["escopos"]} | {"top5"}
-esc_de = lambda c: [e for e in ESC.get(c, ["sfn"]) if e in ids_ok]
+# cada instituição também é um recorte ("i:" + CNPJ da cooperativa ou conglomerado prudencial do banco, como na safra):
+# a aba refaz toda a análise quando a instituição é escolhida. Sai em reneg_inst/<id>.json, carregado sob demanda.
+PID = {i["cnpj"]: "i:" + (i["cong"] if i.get("tipo") != "coop" and str(i.get("cong") or "").startswith("C0") else i["cnpj"]) for i in SAF["inst"]}
+esc_de = lambda c: [e for e in ESC.get(c, ["sfn"]) if e in ids_ok] + ([PID[c]] if c in PID else [])
 
 o = o[o.DT_EMISSAO >= DESDE]; l = l[l.DT_EMISSAO >= DESDE]
 # bases legais relevantes no período: as que somam ao menos R$ 100 mi
@@ -142,12 +145,19 @@ for e, bs in MES.items():
                        "q": {q: {"uf": {u: r2(v) for u, v in sorted(UF[e][b][q].items(), key=lambda z: -z[1]) if v >= 5e4},
                                  "prog": [r2(PG[e][b][q].get(i, 0)) for i in range(3)],
                                  "origem": {k: r2(v) for k, v in sorted(OR[e][b][q].items(), key=lambda z: -z[1]) if v >= 5e4}} for q in qs}}
+DIRI = os.path.join(OUT, "reneg_inst"); os.makedirs(DIRI, exist_ok=True)
+SI = {e[2:]: serie.pop(e) for e in [e for e in serie if e.startswith("i:")]}
+for f in os.listdir(DIRI):
+    if f.endswith(".json") and f[:-5] not in SI: os.remove(os.path.join(DIRI, f))
+for i_, d in SI.items():
+    with open(os.path.join(DIRI, i_ + ".json.tmp"), "w") as fh: json.dump({"meta": {"id": i_, "ref": REF}, "serie": d}, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(os.path.join(DIRI, i_ + ".json.tmp"), os.path.join(DIRI, i_ + ".json"))
 inst = []
 for c, g in gm.groupby("CNPJ_IF"):
     tv = g.v.sum() / 1e6
     if tv < 0.5: continue                                           # menos de R$ 500 mil no período todo
     d = {b: [[r.MES, r2(r.v), int(r.n), r2(r.p)] for r in gb.sort_values("MES").itertuples()] for b, gb in g.groupby("BLG")}
-    inst.append({"cnpj": c, **NOME.get(c, {"nome": c}), "escopos": [e for e in esc_de(c) if e != "sfn"], "bl": d, "v": round(tv, 2)})
+    inst.append({"cnpj": c, **NOME.get(c, {"nome": c}), "escopos": [e for e in esc_de(c) if e != "sfn" and not e.startswith("i:")], "bl": d, "v": round(tv, 2)})
 inst.sort(key=lambda x: -x["v"])
 
 def base(b):
@@ -162,7 +172,7 @@ ALERTA = "; ".join(x for x in [("Código de base legal sem descrição na tabela
                                ("Código novo com nome gerado da tabela do BC (conferir): " + ", ".join(f"{c} → {NORMA(c)}" for c in nov)) if nov else ""] if x)
 if not OFICIAL_OK: ALERTA = ("Tabela de bases legais do BC indisponível nesta rodada; descrições mantidas da anterior. " + ALERTA).strip()
 novo_desde = (ANT or {}).get("meta", {}).get("novo_desde") if (ANT or {}).get("meta", {}).get("ref") == REF else HOJE.isoformat()
-out = {"meta": {"ref": REF, "desde": DESDE, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "unidade": "R$ milhões",
+out = {"meta": {"ref": REF, "desde": DESDE, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "unidade": "R$ milhões", "por_instituicao": "reneg_inst",
                 "fonte": "Banco Central — microdados do SICOR: operações de renegociação e lista de renegociações", "url": URL,
                 "alerta": ALERTA, "sem_instituicao_pct": round(o[~o.CNPJ_IF.isin(ESC)].VL.sum() / o.VL.sum() * 100, 2) if o.VL.sum() else None},
        "bases": bases, "outras": outras, "url_bases": URL_BL, "escopos": SAF["escopos"], "serie": serie, "inst": inst}

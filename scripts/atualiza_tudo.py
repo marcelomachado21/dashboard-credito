@@ -34,7 +34,7 @@ BASES = [  # (arquivo, script, pasta de brutos)
     ("concentracao", "atualiza_concentracao.py", os.path.join(RAW, "cdsfn")),   # 1ª segunda do mês; usa a posição (universo)
 ]
 EXTRA = {}     # arquivos gerados pelo mesmo script, validados e trocados à parte
-SUBDIR = {"safra": ["safra_uf", "safra_inst"], "territorio": ["territorio_uf"]}   # arquivos por UF e por instituição, trocados junto com o arquivo principal
+SUBDIR = {"safra": ["safra_uf", "safra_inst"], "reneg": ["reneg_inst"], "territorio": ["territorio_uf"]}   # arquivos por UF e por instituição, trocados junto com o arquivo principal
 SEMPRE = {"concentracao": ["concentracao_controle.json", "baixas.json"]}   # controle da carga e baixas para prejuízo (conferidas no script): gravados sempre que o script roda até o fim
 
 

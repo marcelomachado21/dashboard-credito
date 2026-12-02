@@ -504,6 +504,18 @@ const escopo = (id) => (SI.esc && id === SI.esc.id ? SI.esc : null) || D.escopos
    (mesma estrutura dos recortes: série mensal, comparações, cortes por programa, porte, fonte e produto, trimestres e semestres),
    fundido na base como o recorte "i:<id>". Faixa verde, "quem acelera", dispersão e ranking seguem comparando com o recorte do filtro. */
 let SI = { id: "", d: null, D: null, st: "", esc: null };
+// arquivo por instituição de outras bases (reneg_inst/<id>.json etc.): carregado uma vez por instituição; "ok", "sem" (404), "erro" ou "carregando"
+const IARQ = {};
+function instArq(base, id) {
+  const k = base + "/" + id;
+  if (!IARQ[k]) {
+    IARQ[k] = { st: "carregando", d: null };
+    fetch(FONTE_DADOS.base + base + "_inst/" + encodeURIComponent(id) + ".json", { cache: "no-cache" })
+      .then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { IARQ[k] = { st: d ? "ok" : "sem", d }; render(); }).catch(() => { IARQ[k] = { st: "erro", d: null }; render(); });
+  }
+  return IARQ[k];
+}
 function safraInst() {
   if (!INSTG || !D) return "";
   if (SI.id !== INSTG) {
@@ -511,8 +523,8 @@ function safraInst() {
     const id = INSTG;
     fetch(FONTE_DADOS.base + "safra_inst/" + encodeURIComponent(id) + ".json", { cache: "no-cache" })
       .then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(d => { if (SI.id !== id) return; SI.d = d; SI.st = d ? "ok" : "sem"; if (aba() === "safra") render(); })
-      .catch(() => { if (SI.id !== id) return; SI.st = "erro"; if (aba() === "safra") render(); });
+      .then(d => { if (SI.id !== id) return; SI.d = d; SI.st = d ? "ok" : "sem"; render(); })
+      .catch(() => { if (SI.id !== id) return; SI.st = "erro"; render(); });
   }
   if (SI.st === "ok" && SI.D !== D) {                 // funde (de novo, se a base foi recarregada)
     const pid = "i:" + SI.id, d = SI.d, cv = (o) => Object.fromEntries(Object.entries(o || {}).map(([sf, v]) => [sf, { [pid]: v }]));
@@ -2811,13 +2823,22 @@ function renderReneg() {
     <div class="fgroup"><span class="flabel">Período da safra</span><div class="seg">${PER.map(p => `<button type="button" data-rnper="${p[0]}" aria-pressed="${rns.per === p[0]}"${pOn(p) ? (p[0] === "safra" ? "" : ` title="${MES[p[2]]}–${MES[p[3]]}"`) : ` disabled title="Período ainda não começou na safra ${safraLbl(Sx)}"`}>${p[1]}</button>`).join("")}</div></div></div>`;
   const lk = `<a href="${esc(RN.meta.url)}" target="_blank" rel="noopener">microdados do SICOR, Banco Central</a>`;
   $("#stamp").textContent = `SICOR até ${dmy(ref)} · atualizado em ${dmy(RN.meta.atualizado)}`;
-  const nmE = rNome(rns.esc), sr = RN.serie[rns.esc]?.[rns.bl];
-  const x = tot(rns.esc, rns.bl, mesesA), xa = tot(rns.esc, rns.bl, mesesB), sf = tot("sfn", rns.bl, mesesA), temAnt = Sx - 1 >= S0;
+  // instituição escolhida: a análise (indicadores, meses, peso, estados, bases legais e perfil) passa a ser dela; faixa e lista de instituições seguem o recorte
+  const ai = INSTG ? instArq("reneg", INSTG) : null, pidR = "i:" + INSTG;
+  if (ai?.st === "ok" && !RN.serie[pidR]) RN.serie[pidR] = ai.d.serie;
+  const siS = INSTG ? safraInst() : "";                        // contratações da instituição, para o peso da renegociação
+  const E = ai?.st === "ok" ? pidR : rns.esc, ehI = E !== rns.esc;
+  const nmR = rNome(rns.esc), rowsI = INSTG ? RN.inst.filter(r => idRN(r) === INSTG) : [];
+  const nmE = ehI ? (rowsI.length ? listaUnica(rowsI, () => INSTG, r => r.v || 0)[0]?.curto : null) || INOME || INSTG : nmR, sr = RN.serie[E]?.[rns.bl];
+  const x = tot(E, rns.bl, mesesA), xa = tot(E, rns.bl, mesesB), sf = tot("sfn", rns.bl, mesesA), temAnt = Sx - 1 >= S0;
   const ptoAnt = `${rns.per === "safra" ? "safra" : perNome} ${safraLbl(Sx - 1)}${parcial || (cur && rns.per === "safra") ? ", mesmo ponto" : ""}`;
   const head = `<div><div class="eyebrow">Microdados do SICOR · ${parcial || (cur && ib === kR) ? `operações até ${dmy(ref)}` : "período fechado"}${tagNovo(RN.meta.novo_desde)}</div><h2>Renegociação de dívidas rurais · ${esc(nmE)}</h2>
     <p class="lede">${esc(rnBase(rns.bl))} · ${rns.per === "safra" ? "safra" : perNome + " da safra"} ${safraLbl(Sx)} (${janela}). Valor das operações novas geradas pela renegociação, contratos originais renegociados e onde estão, contra o mesmo período da safra anterior.</p></div>`;
-  if (!x[0]) { $("#view").innerHTML = head + `<p class="empty">Sem renegociação de ${esc(nmE)} nesta base legal em ${janela}.</p>`; return; }
-  const vr = temAnt && xa[0] ? (x[0] / xa[0] - 1) * 100 : null, part = rns.esc !== "sfn" && sf[0] ? x[0] / sf[0] * 100 : null;
+  if (ai?.st === "carregando") { $("#view").innerHTML = head + `<p class="empty">Carregando a renegociação de ${esc(INOME || INSTG)}…</p>`; return; }
+  const avisoI = ai?.st === "erro" ? `<div class="aviso">A análise de ${esc(INOME || INSTG)} não carregou. Abaixo, o recorte ${esc(nmR)}. Recarregue a página para tentar de novo.</div>`
+    : ai?.st === "sem" ? `<div class="aviso">${esc(INOME || INSTG)} não tem renegociação de dívida rural no SICOR desde ${mesAno(RN.meta.desde.slice(0, 7))}. Abaixo, o recorte ${esc(nmR)}.</div>` : "";
+  if (!x[0]) { $("#view").innerHTML = head + avisoI + `<p class="empty">Sem renegociação de ${esc(nmE)} ${rns.bl === "todas" ? "" : "nesta base legal "}em ${janela}.${ehI ? ` Escolha outra base legal ou período, ou volte à análise combinada.` : ""}</p>`; return; }
+  const vr = temAnt && xa[0] ? (x[0] / xa[0] - 1) * 100 : null, part = E !== "sfn" && sf[0] ? x[0] / sf[0] * 100 : null;
   const pzA = xa[0] ? xa[3] / xa[0] : null;
   const kp = `<div class="kpis">
     ${kpiBox("Valor renegociado", brlMi(x[0]).replace("R$ ", ""), "", vr == null ? (temAnt ? `sem renegociação nesta base em ${safraLbl(Sx - 1)}` : "") : `${arrow(vr)}${sgn(vr)} contra ${ptoAnt}`, "flat", part != null ? `${nf(part, 1)}% do SFN nesta base · ${perTxt} ${safraLbl(Sx)}` : `${perTxt} ${safraLbl(Sx)}`)}
@@ -2827,14 +2848,15 @@ function renderReneg() {
   </div>`;
   // barras: os 12 meses da safra, com o mesmo mês da safra anterior ao lado; fora do período escolhido, esmaecidos
   const mm = (s) => Object.fromEntries((sr?.mes || []).map(r => [r[0], r]));
-  const A = mm(), cA = rCor(rns.esc) === "#2B2F33" ? css("--grafite") : rCor(rns.esc), ult = cur ? kR : 11;
+  const cI = ehI && rowsI.length ? (rowsI[0].sistema === "sicoob" ? "#00AE9D" : rowsI[0].sistema === "sicredi" ? "#3FA110" : null) : null;
+  const A = mm(), cA = ehI ? (cI || (SI.esc?.cor) || css("--grafite")) : rCor(rns.esc) === "#2B2F33" ? css("--grafite") : rCor(rns.esc), ult = cur ? kR : 11;
   const pts = []; for (let i = 0; i < 12; i++) { const a = A[ymDe(Sx, i)], b = A[ymDe(Sx - 1, i)];
     pts.push({ eixo: MES[i], lbl: mesAno(ymDe(Sx, i)), v: i <= ult ? (a ? a[1] : 0) : null, n: a ? a[2] : 0, a: temAnt ? (b ? b[1] : 0) : null, na: b ? b[2] : 0, lblA: mesAno(ymDe(Sx - 1, i)), fora: i < ia || i > ib0 }); }
   const mes = colunas(pts, { fmt: v => v >= 1000 ? nf(v / 1000, 0) + " bi" : nf(v, 0), tip: p => `${brlMi(p.v)} · ${nf(p.n, 0)} operações`, label: "Valor renegociado por mês", c: cA });
   // peso da renegociação sobre as contratações do mês (fluxo contra fluxo, mesmo recorte; as renegociações não entram nas contratações do SICOR)
-  const okS = garanteUF("safra", D, ufDe(rns.esc) && ufDe(rns.esc) !== "MG" ? ufDe(rns.esc) : null, fundeSafraUF) === true;
+  const okS = garanteUF("safra", D, !ehI && ufDe(rns.esc) && ufDe(rns.esc) !== "MG" ? ufDe(rns.esc) : null, fundeSafraUF) === true && (!ehI || siS !== "carregando");
   const contr = {};
-  Object.entries((okS && D.serie?.[rns.esc]?.BR) || {}).forEach(([S, rows]) => rows.forEach((r, i) => { const v = r[0] + r[1] + r[2] + r[3]; if (v > 0) contr[ymDe(+S, i)] = v; }));
+  Object.entries((okS && D.serie?.[E]?.BR) || {}).forEach(([S, rows]) => rows.forEach((r, i) => { const v = r[0] + r[1] + r[2] + r[3]; if (v > 0) contr[ymDe(+S, i)] = v; }));
   const linha = (s) => { const o = []; for (let i = 0; i <= (s === Sx ? ult : 11); i++) { const m = ymDe(s, i), r = A[m]; if (contr[m]) o.push({ d: ymDe(Sx, i), v: (r ? r[1] : 0) / contr[m] * 100 }); } return o; };
   const linhas = [{ name: safraLbl(Sx), pts: linha(Sx), c: cA, w: 3 }].concat(temAnt ? [{ name: safraLbl(Sx - 1), pts: linha(Sx - 1), c: css("--grafite-2"), w: 1.6, dash: "4 3" }] : []);
   const pAt = soma(sr?.mes, mesesA)[0], cAt = [...mesesA].reduce((a, m) => a + (contr[m] || 0), 0), pAn = soma(sr?.mes, mesesB)[0], cAn = [...mesesB].reduce((a, m) => a + (contr[m] || 0), 0);
@@ -2866,18 +2888,18 @@ function renderReneg() {
       const nome = SISN[k] ? `Conglomerado ${SISN[k]}` : `${(D.meta.cong_nomes || {})[k] || m.slice().sort((a, b) => b.d[0] - a.d[0])[0].i.curto} (conglomerado)`;
       const det = SISN[k] ? `${coops} cooperativa${coops > 1 ? "s" : ""}${bancos ? " + banco cooperativo" : ""}` : m.map(r => r.i.curto || r.i.nome).join(", ");
       return { i: { nome: det, curto: nome, grupo: true, cong: k }, d: sm("d"), a: sm("a") }; }); };
-  const lst = (rns.ver === "cong" ? porCong() : base).sort((a, b) => b.d[0] - a.d[0]);
+  const lst = (rns.ver === "cong" ? porCong() : base).sort((a, b) => b.d[0] - a.d[0]), xR = tot(rns.esc, rns.bl, mesesA);
   const shown = rns.all ? lst : lst.slice(0, 25), nomeI = (i) => i.numero && !String(i.curto || "").startsWith(i.numero) ? `${i.numero} ${i.curto || i.nome}` : (i.curto || i.nome);
   // instituição escolhida no filtro (opcional): soma das linhas do SICOR dela (bancos: conglomerado prudencial)
   let fx = "";
   if (INSTG) {
     const rI = RN.inst.filter(r => idRN(r) === INSTG), sm2 = (set) => rI.reduce((acc, r) => { const v = dI(r, set); return acc.map((z, j) => z + v[j]); }, [0, 0, 0]);
-    const d = sm2(mesesA), a = sm2(mesesB), membro = rns.esc !== "sfn" && rI.some(r => (r.escopos || []).includes(rns.esc)), nE = esc(nmE);
+    const d = sm2(mesesA), a = sm2(mesesB), membro = rns.esc !== "sfn" && rI.some(r => (r.escopos || []).includes(rns.esc)), nE = esc(nmR);
     const vI = temAnt && a[0] ? (d[0] / a[0] - 1) * 100 : null, G = new Map();
     RN.inst.filter(r => idRN(r) !== INSTG && (rns.esc === "sfn" || (r.escopos || []).includes(rns.esc))).forEach(r => { const k = idRN(r); G.set(k, (G.get(k) || 0) + dI(r, mesesA)[0]); });
     const vals = [...G.values()].filter(v => v > 0), pos = d[0] > 0 ? vals.filter(v => v > d[0]).length + 1 : null;
     const i0 = rI.length ? listaUnica(rI, () => INSTG, r => dI(r, mesesA)[0])[0] : null;
-    fx = faixaInst({ i: i0, contra: nmE, falta: !rI.length ? `sem renegociação de dívida rural no SICOR desde ${mesAno(RN.meta.desde.slice(0, 7))}` : !d[0] ? `sem renegociação ${rns.bl === "todas" ? "" : "nesta base legal "}em ${janela}` : "",
+    fx = faixaInst({ i: i0, contra: nmR, falta: !rI.length ? `sem renegociação de dívida rural no SICOR desde ${mesAno(RN.meta.desde.slice(0, 7))}` : !d[0] ? `sem renegociação ${rns.bl === "todas" ? "" : "nesta base legal "}em ${janela}` : "",
       meta: membro || rns.esc === "sfn" ? "" : `Fora do recorte ${nE}: participação calculada sobre o SFN.`, kpis: `<div class="kpis">
       ${kpiBox("Valor renegociado", brlMi(d[0]).replace("R$ ", ""), "", vI == null ? (temAnt ? `sem renegociação em ${safraLbl(Sx - 1)}` : "") : `${arrow(vI)}${sgn(vI)} contra ${ptoAnt}`, "flat", `${perTxt} ${safraLbl(Sx)} · SICOR`)}
       ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(d[0] / (membro ? x[0] : sf[0]) * 100, 1), "%", membro && sf[0] ? `${nf(d[0] / sf[0] * 100, 2)}% do SFN` : "", "flat", esc(rnBase(rns.bl)))}
@@ -2887,21 +2909,21 @@ function renderReneg() {
     </div>` });
   }
   const verRN = `<div class="frow" style="margin-bottom:10px"><div class="fgroup"><span class="flabel">Ver por</span><div class="seg"><button type="button" data-rnver="cong" aria-pressed="${rns.ver === "cong"}">Conglomerado</button><button type="button" data-rnver="inst" aria-pressed="${rns.ver !== "cong"}">Instituição (CNPJ)</button></div></div></div>`;
-  const tab = `${verRN}<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${rns.ver === "cong" ? "Conglomerado ou instituição" : "Instituição"}</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Operações</th><th class="num">% de ${esc(nmE)}</th><th class="num">Valor médio</th><th class="num">Prazo médio</th></tr></thead><tbody>
-    ${pinaLinha(lst, shown, r => r.i.grupo ? r.i.cong === INSTG : idRN(r.i) === INSTG, (r, k, cl) => `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${k + 1}</td><td>${r.i.grupo ? `<b>${esc(r.i.curto)}</b><small title="${esc(r.i.nome)}">${esc(r.i.nome.length > 80 ? r.i.nome.slice(0, 78) + "…" : r.i.nome)}</small>` : `${esc(nomeI(r.i))}${r.i.uf ? `<small>${esc(r.i.uf)}</small>` : ""}`}</td><td class="num"><b>${brlMi(r.d[0])}</b></td>${temAnt ? `<td class="num">${r.a[0] ? brlMi(r.a[0]) : "—"}</td>` : ""}<td class="num">${nf(r.d[1], 0)}</td><td class="num">${nf(r.d[0] / x[0] * 100, 1)}%</td><td class="num">R$ ${nf(r.d[0] / r.d[1] * 1000, 0)} mil</td><td class="num">${r.d[2] ? nf(r.d[2] / r.d[0], 1) + " anos" : "—"}</td></tr>`)}</tbody></table></div>
+  const tab = `${verRN}<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${rns.ver === "cong" ? "Conglomerado ou instituição" : "Instituição"}</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Operações</th><th class="num">% de ${esc(nmR)}</th><th class="num">Valor médio</th><th class="num">Prazo médio</th></tr></thead><tbody>
+    ${pinaLinha(lst, shown, r => r.i.grupo ? r.i.cong === INSTG : idRN(r.i) === INSTG, (r, k, cl) => `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${k + 1}</td><td>${r.i.grupo ? `<b>${esc(r.i.curto)}</b><small title="${esc(r.i.nome)}">${esc(r.i.nome.length > 80 ? r.i.nome.slice(0, 78) + "…" : r.i.nome)}</small>` : `${esc(nomeI(r.i))}${r.i.uf ? `<small>${esc(r.i.uf)}</small>` : ""}`}</td><td class="num"><b>${brlMi(r.d[0])}</b></td>${temAnt ? `<td class="num">${r.a[0] ? brlMi(r.a[0]) : "—"}</td>` : ""}<td class="num">${nf(r.d[1], 0)}</td><td class="num">${nf(r.d[0] / xR[0] * 100, 1)}%</td><td class="num">R$ ${nf(r.d[0] / r.d[1] * 1000, 0)} mil</td><td class="num">${r.d[2] ? nf(r.d[2] / r.d[0], 1) + " anos" : "—"}</td></tr>`)}</tbody></table></div>
     ${lst.length > 25 ? `<button class="linkbtn" id="rnmore" type="button">${rns.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${lst.length}`}</button>` : ""}`;
   // bases legais do recorte no período
-  const bt = RN.bases.map(b => ({ b, s: tot(rns.esc, b.cod, mesesA), a: tot(rns.esc, b.cod, mesesB), f: tot("sfn", b.cod, mesesA) })).filter(r => r.s[0] > 0).sort((p, q) => q.s[0] - p.s[0]);
-  const tabB = `<div class="tbl-wrap"><table><thead><tr><th>Base legal</th><th>Ativa em</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Contratos</th><th class="num">Prazo</th>${rns.esc !== "sfn" ? '<th class="num">% do SFN</th>' : ""}</tr></thead><tbody>${bt.map(({ b, s, a, f }) => `<tr${b.cod === rns.bl ? ' class="selp"' : ""}><td><b>${esc(b.cod)}</b><small title="${esc((b.oficial || []).join(" | "))}">${esc(rnCods(b))} no SICOR${b.nota ? " · " + esc(b.nota) : ""}</small></td><td>${mesAno(b.ini)}${b.fim !== b.ini ? " a " + mesAno(b.fim) : ""}</td><td class="num">${brlMi(s[0])}</td>${temAnt ? `<td class="num">${a[0] ? brlMi(a[0]) : "—"}</td>` : ""}<td class="num">${nf(s[2], 0)}</td><td class="num">${nf(s[3] / s[0], 1)} anos</td>${rns.esc !== "sfn" ? `<td class="num">${f[0] ? nf(s[0] / f[0] * 100, 1) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const bt = RN.bases.map(b => ({ b, s: tot(E, b.cod, mesesA), a: tot(E, b.cod, mesesB), f: tot("sfn", b.cod, mesesA) })).filter(r => r.s[0] > 0).sort((p, q) => q.s[0] - p.s[0]);
+  const tabB = `<div class="tbl-wrap"><table><thead><tr><th>Base legal</th><th>Ativa em</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Contratos</th><th class="num">Prazo</th>${E !== "sfn" ? '<th class="num">% do SFN</th>' : ""}</tr></thead><tbody>${bt.map(({ b, s, a, f }) => `<tr${b.cod === rns.bl ? ' class="selp"' : ""}><td><b>${esc(b.cod)}</b><small title="${esc((b.oficial || []).join(" | "))}">${esc(rnCods(b))} no SICOR${b.nota ? " · " + esc(b.nota) : ""}</small></td><td>${mesAno(b.ini)}${b.fim !== b.ini ? " a " + mesAno(b.fim) : ""}</td><td class="num">${brlMi(s[0])}</td>${temAnt ? `<td class="num">${a[0] ? brlMi(a[0]) : "—"}</td>` : ""}<td class="num">${nf(s[2], 0)}</td><td class="num">${nf(s[3] / s[0], 1)} anos</td>${E !== "sfn" ? `<td class="num">${f[0] ? nf(s[0] / f[0] * 100, ehI ? 2 : 1) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const perSub = `${perTxt} ${safraLbl(Sx)} · ${janela}`;
-  $("#view").innerHTML = `${head}${fx}${kp}
+  $("#view").innerHTML = `${head}${fx}${avisoI}${ehI ? `<div class="eyebrow inst-sec">Análise completa · ${esc(nmE)} · ${esc(rnBase(rns.bl))}</div>` : ""}${kp}
     <div class="grid2">${block("Valor renegociado por mês", `${esc(nmE)} · ${esc(rnBase(rns.bl))} · safra ${safraLbl(Sx)}${temAnt ? ` (cinza: ${safraLbl(Sx - 1)})` : ""}`, mes, `Valor nominal das operações novas, pela data de emissão, nos meses da safra (jul a jun). ${rns.per !== "safra" ? "Meses fora do período escolhido aparecem esmaecidos. " : ""}${lk}`)}
       ${block("Peso da renegociação", `Renegociado no mês sobre o crédito rural contratado no mês, % · ${safraLbl(Sx)}${temAnt ? " e " + safraLbl(Sx - 1) : ""}`, peso, `${pesoTxt} Fluxo contra fluxo: o valor renegociado no mês dividido pelas contratações de crédito rural do mesmo recorte no mesmo mês (todas as finalidades, aba Safra). As renegociações ficam numa tabela própria do SICOR e não estão somadas nas contratações. Não é a participação no estoque da carteira. ${lk}`)}</div>
     <div class="grid2">
       ${block("Onde está a renegociação", `UF da operação nova · ${perSub}`, mapa, `Participação de cada estado no valor renegociado de ${esc(nmE)}.${quebraQ ? " Estado, programa e origem vêm por trimestre da safra; no trimestre em curso, até a data dos microdados." : ""} ${lk}`)}
       ${block("Bases legais de renegociação", `${esc(nmE)} · ${perSub}`, tabB, `Bases com ao menos R$ 100 milhões no SFN desde ${mesAno(RN.meta.desde.slice(0, 7))}; as demais (${(RN.outras || []).length} códigos) estão listadas no método, no fim da aba. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Norma de cada código pela <a href="${esc(RN.url_bases || "https://www.bcb.gov.br/htms/sicor/Base_Legal_Renegociacao.csv")}" target="_blank" rel="noopener">tabela de bases legais do SICOR</a>, Banco Central. ${lk}`)}</div>
     ${block("Perfil", `${esc(nmE)} · ${esc(rnBase(rns.bl))} · ${perSub}`, perfil, `Programa: Pronaf (código 0001), Pronamp (0050) e demais, na operação nova. Origem: a operação original pela lista de renegociações; "renegociação anterior" é dívida que já tinha sido renegociada (a base legal anterior aparece no nome). ${lk}`)}
-    ${block(`Instituições · ${esc(nmE)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `R$ milhões. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro. ${lk}`)}
+    ${block(`Instituições · ${esc(nmR)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `R$ milhões. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro. ${lk}`)}
     <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
       <p><b>Base.</b> Microdados do SICOR, Banco Central: tabela de operações de renegociação (as operações novas, com instituição, UF, programa, emissão e vencimento) e lista de renegociações (cada contrato original, com o valor renegociado e a base legal). Operações emitidas desde ${mesAno(RN.meta.desde.slice(0, 7))}, até ${dmy(ref)}. Os microdados chegam com duas a três semanas de atraso; números divulgados pelo BC em nota à imprensa podem ir além desta data.</p>
       <p><b>Safra e período.</b> Safra de julho a junho, pela data de emissão da operação nova. Trimestres: jul–set, out–dez, jan–mar e abr–jun; semestres: jul–dez e jan–jun. A comparação é sempre com o mesmo período da safra anterior; na safra corrente, até o mesmo mês dos microdados.</p>
