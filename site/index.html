@@ -163,6 +163,7 @@ h3 { font-family: var(--f-display); font-stretch: 88%; font-weight: 700; font-si
 .kpi { min-width: 0; }
 .kpi .mini { table-layout: fixed; }
 .kpi .mini th:first-child { width: 46%; }
+.eyebrow.inst-sec { margin: 22px 0 4px; color: var(--ink); }
 .kpi .mini-n { font-size: 0.66rem; color: var(--faint); margin-top: 3px; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
 .solo { max-width: 760px; width: 100%; }
@@ -498,7 +499,32 @@ const sgn = (v, d = 1, suf = "%") => { if (v == null || !isFinite(v)) return "�
 const cls = (v) => v == null ? "flat" : v > 0.05 ? "up" : v < -0.05 ? "down" : "flat";
 const arrow = (v) => v == null ? "" : v > 0.05 ? "▲ " : v < -0.05 ? "▼ " : "= ";
 const val = (row) => st.fin === "all" ? row[0] + row[1] + row[2] + row[3] : row[FIDX[st.fin]];
-const escopo = (id) => D.escopos.find(e => e.id === id) || RECORTES.get(id) || { id, nome: id, cor: "#A3ACA8" };
+const escopo = (id) => (SI.esc && id === SI.esc.id ? SI.esc : null) || D.escopos.find(e => e.id === id) || RECORTES.get(id) || { id, nome: id, cor: "#A3ACA8" };
+/* instituição escolhida no filtro: a aba inteira passa a ser dela. O SICOR por instituição vem de safra_inst/<id>.json
+   (mesma estrutura dos recortes: série mensal, comparações, cortes por programa, porte, fonte e produto, trimestres e semestres),
+   fundido na base como o recorte "i:<id>". Faixa verde, "quem acelera", dispersão e ranking seguem comparando com o recorte do filtro. */
+let SI = { id: "", d: null, D: null, st: "", esc: null };
+function safraInst() {
+  if (!INSTG || !D) return "";
+  if (SI.id !== INSTG) {
+    SI = { id: INSTG, d: null, D: null, st: "carregando", esc: null };
+    const id = INSTG;
+    fetch(FONTE_DADOS.base + "safra_inst/" + encodeURIComponent(id) + ".json", { cache: "no-cache" })
+      .then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { if (SI.id !== id) return; SI.d = d; SI.st = d ? "ok" : "sem"; if (aba() === "safra") render(); })
+      .catch(() => { if (SI.id !== id) return; SI.st = "erro"; if (aba() === "safra") render(); });
+  }
+  if (SI.st === "ok" && SI.D !== D) {                 // funde (de novo, se a base foi recarregada)
+    const pid = "i:" + SI.id, d = SI.d, cv = (o) => Object.fromEntries(Object.entries(o || {}).map(([sf, v]) => [sf, { [pid]: v }]));
+    const cc = (o) => Object.fromEntries(Object.entries(o || {}).map(([dim, x]) => [dim, cv(x)]));
+    fundir(D, { serie: { [pid]: d.serie }, comp: cv(d.comp), cortes: cc(d.cortes),
+      per: Object.fromEntries(Object.entries(d.per || {}).map(([k, P]) => [k, { comp: cv(P.comp), cortes: cc(P.cortes) }])) });
+    const rows = D.inst.filter(x => idSicor(x.tipo, x.cnpj, x.cong) === SI.id), i0 = rows.length ? listaUnica(rows, () => SI.id, x => sum4(x.BR?.[SA()]?.a || [0, 0, 0, 0]))[0] : null;
+    SI.esc = { id: pid, nome: i0?.curto || INOME || SI.id, cor: i0 ? instCor(i0) : "#00AE9D", grupo: "inst" };
+    SI.D = D;
+  }
+  return SI.st;
+}
 const finNome = () => FIN.find(f => f[0] === st.fin)[1];
 const geoNome = () => st.geo === "BR" ? "Brasil" : UFN[st.geo] || st.geo;
 
@@ -766,6 +792,7 @@ function escopos() {
     const c = comp(e.id); return { id: e.id, name: e.nome, v: c && val(c.p) > 0 ? pct(val(c.a), val(c.p)) : null, c: cor(e.cor), sel: e.id === st.esc, a: c ? val(c.a) : 0 };
   });
   const sfn = comp("sfn"); items.unshift({ id: "sfn", name: "SFN", v: pct(val(sfn.a), val(sfn.p)), c: cor("#2B2F33"), sel: st.esc === "sfn", a: val(sfn.a) });
+  if (SI.esc && st.esc === SI.esc.id) { const c = comp(); items.unshift({ id: SI.esc.id, name: SI.esc.nome, v: c && val(c.p) > 0 ? pct(val(c.a), val(c.p)) : null, c: cor(SI.esc.cor), sel: true, a: c ? val(c.a) : 0 }); }
   return block(`Quem acelera e quem freia · ${geoNome()}`, `Variação ${perNo()} ${safraLbl(S())} sobre ${pontoTxt()} · ${finNome().toLowerCase()}`,
     divergingBars(items, { label: "Variação por escopo" }), `Escopo selecionado em destaque. Barras cortadas em ±80% no desenho, marcadas com ›; o número é o valor exato. ${fonteLink()}`);
 }
@@ -944,9 +971,14 @@ function notas() {
 function renderSafra() {
   if (!D) { $("#filters").innerHTML = ""; $("#view").innerHTML = `<p class="empty">Carregando a Matriz de Dados do Crédito Rural…</p>`; return; }
   cid = 0; filtros();
+  const si = safraInst(), escR = st.esc;
   const ufNec = ufDe(st.esc) || (st.geo !== "BR" ? st.geo : null), okUF = garanteUF("safra", D, ufNec, fundeSafraUF);
   if (okUF !== true) { $("#view").innerHTML = `<p class="empty">${okUF === "erro" ? `Os dados de ${esc(UFN[ufNec] || ufNec)} não carregaram. Recarregue a página ou escolha outro estado.` : `Carregando os dados de ${esc(UFN[ufNec] || ufNec)}…`}</p>`; return; }
+  if (si === "carregando") { $("#view").innerHTML = faixaSafra() + `<p class="empty">Carregando a análise de ${esc(INOME || INSTG)} no SICOR…</p>`; return; }
   if (!comp()) { $("#view").innerHTML = `<p class="empty">Sem operações de ${esc(escopo(st.esc).nome)} no SICOR para este local. Escolha outro recorte ou local.</p>`; return; }
+  const faixa = faixaSafra();                       // calculada contra o recorte do filtro, antes de a aba passar para a instituição
+  const daInst = si === "ok" && !!comp(SI.esc.id);
+  if (daInst) st.esc = SI.esc.id;
   $("#stamp").textContent = `SICOR até ${dmy(D.meta.ref)} · atualizado em ${dmy(D.meta.atualizado)}`;
   const s = S();
   try {
@@ -956,7 +988,8 @@ function renderSafra() {
       <h2>Contratação de crédito rural · ${esc(e.nome)} ${emUF(st.geo)}</h2>
       <p class="lede">${st.per !== "safra" ? `Valor contratado ${perNo()} ${safraLbl(s)}${perParcial() ? `, até ${dmy(D.meta.ref)},` : ""} contra ${pontoTxt()}. Gráficos de linha seguem com a safra inteira, para dar contexto` : cur() ? "Valor contratado na safra corrente contra o mesmo ponto da safra anterior" : `Safra ${safraLbl(s)} fechada contra a safra ${safraLbl(s - 1)} fechada`}, com cortes por trimestre, semestre, finalidade, programa, fonte e instituição.</p></div>
       ${cur() ? "" : "<!--"}<div class="note">Os meses mais recentes ainda recebem registros atrasados no SICOR. Os números de ${consolida().slice().reverse().map(k => MESF[k]).join(" e ")} devem subir nas próximas atualizações, o que reduz a queda medida hoje.</div>${cur() ? "" : "-->"}
-      ${faixaSafra()}${kpis()}${curva()}
+      ${faixa}${si === "erro" ? `<div class="aviso">A análise completa de ${esc(INOME || INSTG)} não carregou. Abaixo, o recorte ${esc(escopo(escR).nome)}. Recarregue a página para tentar de novo.</div>` : si === "ok" && !daInst ? `<div class="aviso">${esc(SI.esc.nome)} não tem operação ${emUF(st.geo)} ${perNo()} ${safraLbl(s)}. Abaixo, o recorte ${esc(escopo(escR).nome)}.</div>` : ""}
+      ${daInst ? `<div class="eyebrow inst-sec">Análise completa · ${esc(SI.esc.nome)} ${emUF(st.geo)} · ${esc(finNome().toLowerCase())}</div>` : ""}${kpis()}${curva()}
       ${perfil()}
       <div class="grid2">${cortes()}${finalidades()}</div>
       <div class="grid2">${escopos()}${participacao() || mapaInst()}</div>
@@ -964,8 +997,10 @@ function renderSafra() {
       <div class="grid2">${corteTabela("prog", PROG, "Por programa", `${escopo(st.esc).nome} · ${geoNome()}`)}${corteTabela("porte", PORTE, "Por porte do produtor", `${escopo(st.esc).nome} · ${geoNome()} · categoria do emitente`)}</div>
       <div class="grid2">${corteTabela("fonte", FONTE, "Por fonte de recursos", `${escopo(st.esc).nome} · ${geoNome()}`)}${corteTabela("prod", null, `Principais produtos · ${geoNome()}`, `${escopo(st.esc).nome} · custeio, investimento e demais finalidades`)}</div>
       ${ranking()}${notas()}`;
+    st.esc = escR;
     renderRanking();
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
+  finally { st.esc = escR; }
 }
 
 

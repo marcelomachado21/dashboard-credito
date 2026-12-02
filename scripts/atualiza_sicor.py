@@ -257,7 +257,12 @@ digitais_achados = sorted({INST[c]["curto"] for c in INST if "digitais" in INST[
 MAP = pd.DataFrame([(c, s) for c, r in INST.items() for s in r["escopos"]], columns=["CNPJ_IF", "esc"])
 
 ESCOPOS = lista_escopos()
-ids_validos = {e[0] for e in ESCOPOS} | {"top5"}   # top5: recorte extra da ficha de grupo
+# cada instituição também vira um recorte próprio ("i:" + identificador do painel: CNPJ da cooperativa ou conglomerado
+# prudencial do banco), para a aba refazer toda a análise quando uma instituição é escolhida no filtro.
+# Esses recortes saem em arquivos próprios (safra_inst/<id>.json), carregados só quando a instituição é escolhida.
+def pid(r): return r["cong"] if r.get("tipo") != "coop" and str(r.get("cong") or "").startswith("C0") else r["cnpj"]
+PIDS = {c: "i:" + pid(r) for c, r in INST.items()}
+ids_validos = {e[0] for e in ESCOPOS} | {"top5"} | set(PIDS.values())   # top5: recorte extra da ficha de grupo
 PRESENTES = set(MAP.esc)
 
 
@@ -296,7 +301,7 @@ def gb(keys, fn, base=None):
 # instituições com o mesmo conjunto de recortes formam uma classe: soma-se por classe e só depois se abre por recorte
 # (abrir por instituição × UF × recorte estoura a memória)
 _cl = {}
-CLS = {c: _cl.setdefault(tuple(sorted(r["escopos"])), len(_cl)) for c, r in INST.items()}
+CLS = {c: _cl.setdefault(tuple(sorted(r["escopos"] + [PIDS[c]])), len(_cl)) for c, r in INST.items()}
 CLSMAP = pd.DataFrame([(k, e) for t, k in _cl.items() for e in t], columns=["cls", "esc"])
 both["cls"] = both.CNPJ_IF.map(CLS).fillna(-1).astype("int32")
 
@@ -426,9 +431,32 @@ meta = {
     "cadastro": f"Banco Central — Relação de instituições em funcionamento e IF.data cadastro ({am})",
     "sem_empreendimento": int(sem_emp), "digitais_com_operacao": digitais_achados,
     "cong_nomes": cong_nomes, "depara": os.path.basename(DEPARA) if DP else "", "safras_sel": SHOW,
-    "incorporacoes_aplicadas": len(mapa_inc),
+    "incorporacoes_aplicadas": len(mapa_inc), "por_instituicao": "safra_inst",
 }
 UFD = collections.defaultdict(lambda: {"serie": {}, "comp": {}, "cortes": {}, "per": {}, "inst_geo": {}})
+
+# ---------- recortes por instituição: saem do arquivo principal para safra_inst/<id>.json (todas as UFs de operação) ----------
+INSTF = collections.defaultdict(lambda: {"serie": {}, "comp": {}, "cortes": {d: {} for d in DIMS}, "per": {}})
+eh_i = lambda k: isinstance(k, str) and k.startswith("i:")
+for k in [k for k in serie if eh_i(k)]: INSTF[k[2:]]["serie"] = serie.pop(k)
+for sf, x in comp.items():
+    for k in [k for k in x if eh_i(k)]: INSTF[k[2:]]["comp"][sf] = x.pop(k)
+for dim, x in cortes.items():
+    for sf, y in x.items():
+        for k in [k for k in y if eh_i(k)]: INSTF[k[2:]]["cortes"][dim][sf] = y.pop(k)
+for pk, P in per.items():
+    for sf, x in P["comp"].items():
+        for k in [k for k in x if eh_i(k)]: INSTF[k[2:]]["per"].setdefault(pk, {"comp": {}, "cortes": {d: {} for d in DIMS}})["comp"][sf] = x.pop(k)
+    for dim, x in P["cortes"].items():
+        for sf, y in x.items():
+            for k in [k for k in y if eh_i(k)]: INSTF[k[2:]]["per"].setdefault(pk, {"comp": {}, "cortes": {d: {} for d in DIMS}})["cortes"][dim][sf] = y.pop(k)
+DIRI = os.path.join(OUT, "safra_inst"); os.makedirs(DIRI, exist_ok=True)
+for f in os.listdir(DIRI):
+    if f.endswith(".json") and f[:-5] not in INSTF: os.remove(os.path.join(DIRI, f))
+for i_, d in INSTF.items():
+    d["meta"] = {"id": i_, "ref": REF.isoformat()}
+    with open(os.path.join(DIRI, i_ + ".json.tmp"), "w") as fh: json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(os.path.join(DIRI, i_ + ".json.tmp"), os.path.join(DIRI, i_ + ".json"))
 
 
 def parte(d_eg, caminho):
