@@ -254,7 +254,9 @@ inst.sort(key=lambda o: -o["tot"])
 DIRI = os.path.join(OUT, "carteira_inst"); os.makedirs(DIRI, exist_ok=True)
 ids_i = set()
 for (tipo, c) in INFO:
-    ser_i = [{"d": am[:4] + "-" + am[4:], **comp(M[am][(tipo, c)])} for am in LISTA if M[am].get((tipo, c), {}).get("tot")]
+    # saldos com 6 casas (R$ mil): com 3 casas em bilhões, o crescimento de uma instituição pequena sai arredondado
+    fino = lambda v: {"tot": round(v.get("tot", 0) / 1e9, 6), "amp": round((v.get("tot", 0) + v.get("occ", 0)) / 1e9, 6), "rur": round(v.get("rur", 0) / 1e9, 6)}
+    ser_i = [{"d": am[:4] + "-" + am[4:], **comp(M[am][(tipo, c)]), **fino(M[am][(tipo, c)])} for am in LISTA if M[am].get((tipo, c), {}).get("tot")]
     if not ser_i: continue
     ids_i.add(c)
     with open(os.path.join(DIRI, c + ".json.tmp"), "w") as fh: json.dump({"meta": {"id": c, "refs": refs}, "cosif": ser_i}, fh, ensure_ascii=False, separators=(",", ":"))
