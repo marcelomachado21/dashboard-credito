@@ -30,6 +30,7 @@ BASES = [  # (arquivo, script, pasta de brutos)
     ("resultados", "atualiza_resultados.py", os.path.join(RAW, "bcb")),
     ("carteira", "atualiza_carteira.py", os.path.join(RAW, "bcb")),
     ("focus", "atualiza_focus.py", os.path.join(RAW, "bcb")),
+    ("cambio", "atualiza_cambio.py", os.path.join(RAW, "bcb")),     # PTAX para a chave R$ / US$
     ("territorio", "atualiza_territorio.py", os.path.join(RAW, "sicor")),
     ("concentracao", "atualiza_concentracao.py", os.path.join(RAW, "cdsfn")),   # 1ª segunda do mês; usa a posição (universo)
 ]
@@ -140,6 +141,16 @@ def chk_focus(n, a):
     faixa(n["atual"]["selic"][n["meta"]["anos"][0]]["v"], 2, 30, "Selic esperada")
 
 
+def chk_cambio(n, a):
+    """PTAX: data não recua, cotação plausível e média mensal igual à série 3698 do SGS (câmbio, venda, média do mês)."""
+    nao_recua(n["meta"]["ref"], (a or {}).get("meta", {}).get("ref"), "data da PTAX")
+    faixa(n["ult"]["v"], 3, 10, "PTAX de venda (R$/US$)")
+    if len(n["fim"]) < 70: raise AssertionError(f"só {len(n['fim'])} meses de PTAX")
+    s = sgs_ultimos(3698, 3)
+    for m, x in s.items():
+        if m in n["media"] and abs(n["media"][m] - x) > 0.01: raise AssertionError(f"PTAX média de {m} ({n['media'][m]}) difere do SGS 3698 ({x})")
+
+
 def chk_territorio(n, a):
     """Brasil por UF (cada UF tem seu arquivo em territorio_uf/; UF que falha fica com o anterior e aparece em meta.ufs)."""
     nao_recua(n["meta"]["ref"], (a or {}).get("meta", {}).get("ref"), "referência do território")
@@ -183,7 +194,7 @@ def chk_concentracao(n, a):
         raise AssertionError("menos pontos publicados que na versão anterior")
 
 
-CHK = {"historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
+CHK = {"cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
 
 # ---------------- estabilidade: um dado já publicado não pode mudar muito de uma rodada para outra ----------------
 # Pega pontos que já existiam na versão publicada (meses passados, contagem de filiadas por grupo) e compara com a
