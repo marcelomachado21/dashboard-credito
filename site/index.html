@@ -50,6 +50,16 @@ header.top .wrap { padding-block: 18px 6px; display: flex; flex-wrap: wrap; just
 h1 { font-family: var(--f-display); font-stretch: 78%; font-weight: 800; font-size: 1.55rem; margin: 0; letter-spacing: -0.01em; }
 h1 span { color: var(--muted); font-weight: 600; }
 .stamp { font-family: var(--f-data); font-size: 0.76rem; color: var(--muted); }
+.hdr-dir { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.prefs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.prefs .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.prefs button { font: inherit; font-size: 0.78rem; border: 0; background: transparent; color: var(--muted); padding: 4px 10px; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; min-height: 30px; }
+.prefs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.prefs .flag { font-size: 1rem; line-height: 1; }
+#fxbar:empty { display: none; }
+#fxbar { padding-top: 12px; }
+#fxbar .aviso { margin: 0; font-size: 0.8rem; }
+@media (max-width: 700px) { .hdr-dir { align-items: flex-start; } .prefs { justify-content: flex-start; } }
 nav.tabs { border-bottom: 1px solid var(--line); position: relative; }
 nav.tabs .wrap { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-block: 10px; align-items: flex-start; }
 .tgrp { flex: none; border: 1.5px dashed #b5bdc2; border-radius: 12px; padding: 6px 8px 8px; display: grid; gap: 5px; }
@@ -269,12 +279,12 @@ footer .wrap { padding-block: 0 32px; font-size: 0.74rem; color: var(--faint); }
 </style>
 
 <header class="top"><div class="wrap">
-  <h1>Dashboard de Crédito <span>· SFN, SNCC e Agro</span></h1>
-  <div class="stamp" id="stamp">Carregando dados…</div>
+  <h1 id="titulo">Dashboard de Crédito <span>· SFN, SNCC e Agro</span></h1>
+  <div class="hdr-dir"><div class="prefs" id="prefs" role="group" aria-label="Idioma e moeda"></div><div class="stamp" id="stamp">Carregando dados…</div></div>
 </div></header>
 <nav class="tabs" aria-label="Abas do painel"><div class="wrap" id="tabs"></div></nav>
 <div class="filters"><div class="wrap" id="filters"></div></div>
-<main><div class="wrap" id="view"><p class="empty">Carregando a Matriz de Dados do Crédito Rural…</p></div><div class="wrap" id="alertas" role="status"></div></main>
+<main><div class="wrap" id="fxbar"></div><div class="wrap" id="view"><p class="empty">Carregando a Matriz de Dados do Crédito Rural…</p></div><div class="wrap" id="alertas" role="status"></div></main>
 <footer><div class="wrap">Dados públicos do Banco Central. Painel em validação (estágio 1).</div></footer>
 
 <script>
@@ -487,13 +497,98 @@ let D = null;
 const st = { safra: 0, per: "safra", esc: "sfn", geo: "BR", fin: "all", rkTipo: "todos", rkAll: false, rkBusca: "", rkOrd: "a", rkVer: "cong" };
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const nf = (v, d = 1) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+/* ===== Idioma (PT/EN) e moeda (R$/US$) =====
+   Texto: o português fica no código; t("frase") devolve a tradução do dicionário i18n/en.json quando o idioma é inglês,
+   ou a própria frase quando falta tradução (a tela nunca quebra). Moeda: valores calculados em reais; a conversão para
+   dólar é só de exibição, pela PTAX do Banco Central (cambio.json): saldos pela PTAX do último dia útil do mês da data-base,
+   fluxos pela PTAX média dos meses do período. Percentuais e variações continuam calculados em reais.
+   Escolhas guardadas no endereço (?lang=en&cur=usd), para mandar o link, e no navegador. */
+// Chave de dólar só aparece quando todos os valores em reais da tela passarem pela conversão (hoje: cartões e tabelas principais;
+// faltam gráficos e alguns indicadores da Safra, Renegociação e Território). Enquanto isso, o painel fica em reais.
+const USD_PRONTO = false;
+const PREF = (() => { let l = null, c = null; try { const q = new URLSearchParams(location.search); l = q.get("lang"); c = q.get("cur"); } catch (e) {}
+  try { l = l || localStorage.getItem("pref-lang"); c = c || localStorage.getItem("pref-cur"); } catch (e) {}
+  return { lang: l === "en" ? "en" : "pt", cur: c === "usd" && USD_PRONTO ? "usd" : "brl" }; })();
+let DIC = null, FX = null, FXerr = "";
+const EN = () => PREF.lang === "en", USD = () => PREF.cur === "usd" && !!FX;
+const t = (s) => EN() && DIC && DIC[s] != null ? DIC[s] : s;
+/* Tradução da tela já montada: cada texto visível é procurado no dicionário inteiro; se não achar, por partes separadas por " · ";
+   e por modelo, com números e meses trocados por {n} e {m} (ex.: "{n}% em {n} meses" -> "{n}% over {n} months").
+   Na tradução, {n} e {m} são preenchidos na ordem; {n2} usa o segundo número, para frases que mudam a ordem.
+   O que não está no dicionário fica em português. Nenhum cálculo passa por aqui: só o texto exibido. */
+const RX_NUM = /[+\-−]?\d[\d.,]*\d|[+\-−]?\d/g, RX_MES = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\/\d{2}| \d{1,2}, \d{4})\b/g,
+  RX_VAL = /(?:R\$|US\$) ?[+\-−]?[\d.,]*\d(?: (?:tn|bn|mn|k|tri|bi|mi|mil)\b)?/g;
+function trSeg(p) {
+  const core = p.trim(); if (!core) return null;
+  const lead = p.slice(0, p.indexOf(core[0])), tail = p.slice(p.lastIndexOf(core[core.length - 1]) + 1);
+  if (DIC[core] != null) return lead + DIC[core] + tail;
+  const ms = [], ns = [], vs = [];
+  const UNEN = { mil: "k", mi: "mn", bi: "bn", tri: "tn" };
+  const k = core.replace(RX_VAL, v => { vs.push(v.replace(/ (mil|mi|bi|tri)$/, (_, u) => " " + UNEN[u])); return "{v}"; }).replace(RX_MES, m => { ms.push(m); return "{m}"; }).replace(RX_NUM, n => { ns.push(n); return "{n}"; });
+  if (k === core || DIC[k] == null) return null;
+  let i = 0, j = 0, q = 0;
+  return lead + DIC[k].replace(/\{n(\d)\}/g, (_, x) => ns[+x - 1] ?? "").replace(/\{v\}/g, () => vs[q++] ?? "").replace(/\{m\}/g, () => ms[i++] ?? "").replace(/\{n\}/g, () => ns[j++] ?? "") + tail;
+}
+function trParte(v) {
+  const r = trSeg(v); if (r != null) return r;
+  const k = v.indexOf(": ");
+  if (k > 0) { const a = trSeg(v.slice(0, k + 1)), b = trSeg(v.slice(k + 2)); if (a != null || b != null) return (a ?? v.slice(0, k + 1)) + " " + (b ?? v.slice(k + 2)); }
+  return v;
+}
+function trTexto(v) {
+  const r = trSeg(v); if (r != null) return r;
+  return v.includes(" · ") ? v.split(" · ").map(trParte).join(" · ") : trParte(v);
+}
+let trObs = null;
+function traduzTela(root = document.body) {
+  if (!EN() || !DIC || !root) return;
+  trObs?.disconnect();
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const v = n.nodeValue; if (!/[A-Za-zÀ-ú]{2}/.test(v) || n.parentElement?.closest("script,style,[data-notr]")) continue; const r = trTexto(v); if (r !== v) n.nodeValue = r; }
+  (root.querySelectorAll ? root : document).querySelectorAll("[aria-label],[placeholder],[title]").forEach(e => ["aria-label", "placeholder", "title"].forEach(a => { const v = e.getAttribute(a); if (v) { const r = trTexto(v); if (r !== v) e.setAttribute(a, r); } }));
+  if (!trObs) trObs = new MutationObserver(ms => { if (!EN() || !DIC) return; const alvo = new Set(); ms.forEach(m => m.addedNodes.forEach(x => alvo.add(x.nodeType === 3 ? x.parentElement : x))); trObs.disconnect(); alvo.forEach(x => x && x.isConnected && traduzTela(x)); trObs.observe(document.body, { childList: true, subtree: true }); });
+  trObs.observe(document.body, { childList: true, subtree: true });
+}
+const LOC = () => EN() ? "en-US" : "pt-BR";
+async function prefsCarregar() {
+  document.documentElement.lang = EN() ? "en" : "pt-BR";
+  if (EN() && !DIC) { try { const r = await fetch("./i18n/en.json", { cache: "no-cache" }); DIC = r.ok ? await r.json() : {}; } catch (e) { DIC = {}; } }
+  if (PREF.cur === "usd" && !FX && !FXerr) { try { FX = await carregar("cambio"); } catch (e) { FXerr = e.message; } }
+}
+function setPref(k, v) {
+  PREF[k] = v; try { localStorage.setItem("pref-" + k, v); } catch (e) {}
+  try { const q = new URLSearchParams(location.search); if (v === "pt" || v === "brl") q.delete(k === "lang" ? "lang" : "cur"); else q.set(k === "lang" ? "lang" : "cur", v);
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); } catch (e) {}
+  prefsCarregar().then(render);
+}
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-pref]"); if (!b) return; const [k, v] = b.dataset.pref.split(":"); if (PREF[k] !== v) setPref(k, v); });
+function prefsHTML() {
+  const bt = (k, v, inner, lbl) => `<button type="button" data-pref="${k}:${v}" aria-pressed="${PREF[k] === v}" aria-label="${lbl}">${inner}</button>`;
+  return `<span class="seg">${bt("lang", "pt", '<span class="flag" aria-hidden="true">🇧🇷</span>PT', "Português")}${bt("lang", "en", '<span class="flag" aria-hidden="true">🇺🇸</span>EN', "English")}</span>`
+    + (USD_PRONTO ? `<span class="seg">${bt("cur", "brl", "R$", EN() ? "Brazilian real" : "Real")}${bt("cur", "usd", "US$", EN() ? "US dollar" : "Dólar")}</span>` : "");
+}
+// câmbio: d = "AAAA-MM" (ou lista de meses, para fluxos de um período); tipo "saldo" (PTAX de fim do mês) ou "fluxo" (média do mês)
+let FXD = { d: null, tipo: "saldo" };
+function fxTaxa(d = FXD.d, tipo = FXD.tipo) {
+  if (!FX) return null;
+  const meses = Object.keys(FX.fim).sort(), ultM = meses[meses.length - 1];
+  const um = (m) => { m = (m || "").slice(0, 7); if (!m) return null; if (m > ultM) return FX.ult.v;     // mês ainda não fechado: última PTAX
+    return (tipo === "fluxo" ? FX.media : FX.fim)[m] ?? null; };
+  if (Array.isArray(d)) { const v = d.map(um).filter(x => x); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+  return um(d || ultM);
+}
+const fxv = (v, d, tipo) => { if (!USD() || v == null) return v; const k = fxTaxa(d, tipo); return k ? v / k : null; };
+const MOE = () => USD() ? "US$" : "R$";
+const UN = { tri: () => EN() ? "tn" : "tri", bi: () => EN() ? "bn" : "bi", mi: () => EN() ? "mn" : "mi", mil: () => EN() ? "k" : "mil" };
+const nf = (v, d = 1) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const isDark = () => css("--bg").toLowerCase() !== "#ffffff";
 const cor = (hex) => isDark() && DARKMAP[hex.toUpperCase()] ? DARKMAP[hex.toUpperCase()] : hex;
 const safraLbl = (s) => `${s - 1}/${String(s).slice(2)}`;
-const dmy = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
-const brl = (mi, dec) => mi >= 1000 ? `R$ ${nf(mi / 1000, dec ?? (mi >= 100000 ? 0 : 1))} bi` : `R$ ${nf(mi, dec ?? 0)} mi`;
+const MES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dmy = (iso) => { const [y, m, d] = iso.split("-"); return EN() ? `${MES_EN[+m - 1]} ${+d}, ${y}` : `${d}/${m}/${y}`; };
+// valores em R$ milhões; com dólar, convertidos pela PTAX do contexto da tela (FXD)
+const brl = (mi, dec) => { mi = fxv(mi); if (mi == null) return t("sem câmbio"); return Math.abs(mi) >= 1000 ? `${MOE()} ${nf(mi / 1000, dec ?? (Math.abs(mi) >= 100000 ? 0 : 1))} ${UN.bi()}` : `${MOE()} ${nf(mi, dec ?? 0)} ${UN.mi()}`; };
 const pct = (a, p) => p ? (a / p - 1) * 100 : null;
 const sgn = (v, d = 1, suf = "%") => { if (v == null || !isFinite(v)) return "—"; const r = Number(Number(v).toFixed(d)) + 0; return `${r > 0 ? "+" : ""}${nf(r, d)}${suf}`; };
 const cls = (v) => v == null ? "flat" : v > 0.05 ? "up" : v < -0.05 ? "down" : "flat";
@@ -1023,7 +1118,7 @@ const rs = { esc: "coop", geo: "BR", corte: "total", ord: "ap", all: false, busc
 const CORTES_R = [["total", "Total"], ["PF", "Pessoa física"], ["PJ", "Pessoa jurídica"], ["rural", "Rural"], ["rural_PF", "Rural PF"]];
 const GR_R = [["agregado", "Agregados"], ["conglomerado", "Conglomerados"], ["sistema", "Cooperativas por sistema"], ["mg", "Minas"], ["banco", "Bancos"]];
 const rEsc = (id) => R.escopos.find(e => e.id === id) || RECORTES.get(id) || { id, nome: id, cor: "#A3ACA8" };
-const ym = (d) => { const [y, m] = d.split("-"); return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+m - 1] + "/" + y.slice(2); };
+const ym = (d) => { const [y, m] = d.split("-"); return EN() ? MES_EN[+m - 1] + "/" + y.slice(2) : ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+m - 1] + "/" + y.slice(2); };
 const backM = (d, n) => { let [y, m] = d.split("-").map(Number); m -= n; while (m <= 0) { m += 12; y--; } return `${y}-${String(m).padStart(2, "0")}`; };
 const scrSeg = () => ["sfn", "bancos", "coop"].includes(rs.esc) ? rs.esc : (rEsc(rs.esc).grupo === "banco" ? "bancos" : "coop");
 const novoR = (k) => (Date.now() - new Date((R.meta.novo_desde[k] || "2000-01-01") + "T12:00:00")) / 864e5 <= 7;
@@ -1498,7 +1593,7 @@ function qPerCtrl() {                       // mesmo seletor de período da aba 
     : `<select id="qmes" class="sel" aria-label="Mês">${qMeses().slice().reverse().map(d => `<option value="${d}"${d === qMes() ? " selected" : ""}>${ym(d)}</option>`).join("")}</select>`;
   return `<div class="rank-tools"><div class="fgroup"><span class="flabel">Resultado · período</span><div class="seg">${[["r12", "12 meses"], ["ytd", "Acumulado no exercício"], ["mes", "Mensal"]].map(([k, n]) => `<button type="button" data-qper="${k}" aria-pressed="${per === k}">${n}</button>`).join("")}</div></div>${sel}</div>`;
 }
-const brlMi = (v) => v == null ? "—" : Math.abs(v) >= 1000 ? `R$ ${nf(v / 1000, 1)} bi` : `R$ ${nf(v, 1)} mi`;
+const brlMi = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 1)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`; };
 function filtrosRes() {
   const chips = seletorRecorte(Q.escopos.map(e => e.id), qs.esc, (id) => { qs.esc = id; qs.all = false;
     try { localStorage.setItem("res-filtros", JSON.stringify({ esc: qs.esc, ate: qs.ate, per: qs.per, ano: qs.ano, mes: qs.mes })); } catch (e) {} });
@@ -2135,13 +2230,13 @@ const esperando = (txt) => { $("#filters").innerHTML = ""; $("#view").innerHTML 
 const isNovo = (d) => d && (Date.now() - new Date(d + "T12:00:00")) / 864e5 <= 7;
 const tagNovo = (d) => isNovo(d) ? ' <span class="badge-new">novo</span>' : "";
 const triBi = (v) => v == null ? "—" : v >= 1e6 ? `R$ ${nf(v / 1e6, 2)} tri` : `R$ ${nf(v / 1e3, 1)} bi`;   // SGS em R$ milhões
-const biCart = (v) => v == null ? "—" : v >= 1000 ? `R$ ${nf(v / 1000, 2)} tri` : v >= 1 ? `R$ ${nf(v, 1)} bi` : `R$ ${nf(v * 1000, 0)} mi`;
+const biCart = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 1)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
 const lastP = (a) => a && a.length ? a[a.length - 1] : null;
 const at12 = (a, d) => a ? a.find(x => x.d === backM(d, 12)) : null;
 const kpiBox = (lbl, val, unit, chg, cl, foot, bru = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}<small>${unit}</small></div><div class="chg ${cl}">${chg}</div>${bru ? `<div class="bru">${bru}</div>` : ""}<div class="src">${foot}</div></div>`;
 // valor bruto (antes da perda esperada), do IF.data relatório 2, no último trimestre publicado: o balancete mensal das cooperativas não traz a perda esperada
 // mostra a conta fechada na mesma data (líquido + perda esperada = bruto), com duas casas, para não parecer que o bruto ignora a perda esperada
-const bi2 = (v) => v == null ? "—" : v >= 1000 ? `R$ ${nf(v / 1000, 2)} tri` : v >= 1 ? `R$ ${nf(v, 2)} bi` : `R$ ${nf(v * 1000, 0)} mi`;
+const bi2 = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 2)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
 // quadro líquido / perda esperada / bruto por data: o último trimestre do IF.data ao lado do mês mais recente do balancete,
 // que só tem o líquido (o balancete público das cooperativas não traz a perda esperada)
 const linBru = (o, k, t, liq = null, dl = null, rot = "") => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"]; if (v == null || pe == null) return "";
@@ -2814,7 +2909,7 @@ function renderTerr() {
 /* ===================== Aba Renegociação de dívidas rurais (microdados do SICOR) ===================== */
 const rns = (() => { const d = { esc: "sfn", bl: "", all: false, ver: "cong", safra: 0, per: "safra" }; try { return { ...d, ...JSON.parse(localStorage.getItem("reneg-filtros") || "{}"), safra: 0 }; } catch (e) { return d; } })();
 const salvaRN = () => { try { localStorage.setItem("reneg-filtros", JSON.stringify({ esc: rns.esc, bl: rns.bl, ver: rns.ver, per: rns.per })); } catch (e) {} };
-const mesAno = (m) => m ? `${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][+m.slice(5) - 1]}/${m.slice(2, 4)}` : "";
+const mesAno = (m) => m ? ym(m.slice(0, 7)) : "";
 const rnB = (cod) => RN.bases.find(x => x.cod === cod) || (RN.outras || []).find(x => x.cod === cod);
 const rnBase = (cod) => { if (cod === "todas") return "Todas as bases legais"; if (cod === "outras") return "Demais bases legais"; const b = rnB(cod);
   return b ? b.cod : cod; };
@@ -3309,7 +3404,7 @@ const CC_SIS = [["sicoob", "Sicoob", "#003641"], ["sicredi", "Sicredi", "#3FA110
 const CC_FX = [["1", "Maior"], ["10", "10"], ["20", "20"], ["50", "50"], ["100", "100"]];
 const semLbl = (s) => `${s.slice(5) === "06" ? "jun" : "dez"}/${s.slice(2, 4)}`;
 const ccNome = (i) => i.curto || i.nome;
-const brlMil = (v) => v == null ? "" : v >= 1e6 ? `R$ ${nf(v / 1e6, 1)} bi` : v >= 1e3 ? `R$ ${nf(v / 1e3, 1)} mi` : `R$ ${nf(v, 0)} mil`;
+const brlMil = (v) => { if (v == null) return ""; v = fxv(v); if (v == null) return t("sem câmbio"); return v >= 1e6 ? `${MOE()} ${nf(v / 1e6, 1)} ${UN.bi()}` : v >= 1e3 ? `${MOE()} ${nf(v / 1e3, 1)} ${UN.mi()}` : `${MOE()} ${nf(v, 0)} ${UN.mil()}`; };
 const ccPdf = (i, s, p) => CO.meta.url_pdf.replace(/\{am\}/g, (p?.de || s).replace("-", "")).replace(/\{doc\}/g, p?.doc || 9010).replace(/\{cnpj\}/g, p?.c || i.c || i.id);
 const ccDet = (p) => [p.doc === 9030 ? "IFRS" : p.doc === 9060 ? "conglomerado prudencial" : "", p.calc ? `% calculado: faixa ÷ ${p.base || "total da carteira na mesma nota"}` : "",
   p.de ? `coluna comparativa das demonstrações de ${semLbl(p.de)}` : "", p.rev ? `base revista: este documento republica ${semLbl(p.rev)} com outro percentual` : ""].filter(Boolean).map(t => `<small>${esc(t)}</small>`).join("");
@@ -3676,9 +3771,33 @@ const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco
 const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Grandes números do SFN", "sem filtro de instituição"], [[3, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Sistemas, centrais e instituições", "recorte e, se quiser, uma instituição no filtro"], [[11], "", ""]];
 const aba = () => { const h = location.hash.slice(1); return h.startsWith("ficha") ? "ficha" : Object.values(ABA_ID).includes(h) ? h : "visao"; };
 document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-tarr]"); if (!b) return; const row = b.parentElement.querySelector(".trow"); row.scrollBy({ left: +b.dataset.tarr * row.clientWidth * 0.7 }); });
+function fxContexto() {          // data-base e tipo de valor de cada aba, para a conversão em dólar
+  const a = aba(), m = (x) => x ? String(x).slice(0, 7) : null, ult = FX ? Object.keys(FX.fim).sort().pop() : null;
+  const janela = (fim, n) => { if (!fim) return null; const out = []; let [y, mm] = fim.split("-").map(Number); for (let k = 0; k < n; k++) { out.unshift(`${y}-${String(mm).padStart(2, "0")}`); mm--; if (!mm) { mm = 12; y--; } } return out; };
+  const safraJ = (ref) => { if (!ref) return null; const [y, mm] = ref.split("-").map(Number); return janela(ref.slice(0, 7), mm >= 7 ? mm - 6 : mm + 6); };
+  if (["carteira", "rural"].includes(a)) return { d: m(typeof C !== "undefined" && C?.meta?.refs?.cosif) || ult, tipo: "saldo", txt: "saldos" };
+  if (["risco", "quadro", "rankings", "posicao", "ficha", "concentracao"].includes(a)) return { d: m(typeof P !== "undefined" && P?.meta?.ref) || m(typeof R !== "undefined" && R?.ifd?.ref) || ult, tipo: "saldo", txt: "saldos" };
+  if (["resultados", "recuperacao"].includes(a)) return { d: janela(m(typeof Q !== "undefined" && Q?.meta?.ref) || ult, 12), tipo: "fluxo", txt: "fluxos de 12 meses" };
+  if (["safra", "reneg", "territorio", "ruralsfn"].includes(a)) return { d: safraJ(typeof D !== "undefined" && D?.meta?.ref) || [ult], tipo: "fluxo", txt: "fluxos da safra" };
+  return { d: ult, tipo: "saldo", txt: "saldos" };
+}
+function fxBarra() {
+  if (PREF.cur !== "usd") return "";
+  if (FXerr) return `<div class="aviso">${EN() ? "Exchange rate data did not load; values shown in R$." : "O câmbio não carregou; valores em R$."} (${esc(FXerr)})</div>`;
+  if (!FX) return "";
+  const k = fxTaxa(), lst = Array.isArray(FXD.d) ? FXD.d : [FXD.d], p = lst.length > 1 ? `${ym(lst[0])}–${ym(lst[lst.length - 1])}` : ym(lst[0] || FX.ult.d.slice(0, 7));
+  const lk = `<a href="${esc(FX.meta.url)}" target="_blank" rel="noopener">PTAX, Banco Central</a>`;
+  return `<div class="aviso">${EN()
+    ? `<b>Values in US$.</b> Converted at the PTAX selling rate: ${FXD.tipo === "fluxo" ? `average of ${p}` : `end of ${p}`}, R$ ${nf(k, 4)} per US$. Balances use the end-of-month rate of their reference date; flows use the monthly average of their period. Percentages and growth rates are computed in reais. ${lk}.`
+    : `<b>Valores em US$.</b> Convertidos pela PTAX de venda: ${FXD.tipo === "fluxo" ? `média de ${p}` : `fim de ${p}`}, R$ ${nf(k, 4)} por US$. Saldos pela PTAX do último dia útil do mês da data-base; fluxos pela PTAX média dos meses do período. Percentuais e variações calculados em reais. ${lk}.`}</div>`;
+}
 function render() {
-  const tab = (i) => `<a href="#${ABA_ID[i]}"${aba() === ABA_ID[i] ? ' aria-current="page"' : ""}>${ABAS[i]}</a>`;
-  $("#tabs").innerHTML = GRUPOS_ABAS.map(([ids, t, sub]) => t ? `<div class="tgrp" role="group" aria-label="${esc(t)}"><div class="tcap"><b>${esc(t)}</b> · ${esc(sub)}${ids.length > 2 ? `<span class="tdica"> · ${ids.length} abas, deslize ou use a seta →</span>` : ""}</div><div class="tscroll"><button class="tarr l" type="button" data-tarr="-1" aria-label="Ver abas anteriores"><span>‹</span></button><div class="trow">${ids.map(tab).join("")}</div><button class="tarr r" type="button" data-tarr="1" aria-label="Ver mais abas"><span>›</span></button></div></div>` : `<div class="tsolo">${ids.map(tab).join("")}</div>`).join("");
+  FXD = fxContexto();
+  $("#prefs").innerHTML = prefsHTML(); $("#fxbar").innerHTML = fxBarra();
+  $("#titulo").innerHTML = EN() ? "Credit Dashboard <span>· Brazilian financial system, credit unions and agribusiness</span>" : "Dashboard de Crédito <span>· SFN, SNCC e Agro</span>";
+  const TX = { dica: (n) => EN() ? `${n} tabs, swipe or use the arrow →` : `${n} abas, deslize ou use a seta →`, ant: t("Ver abas anteriores"), mais: t("Ver mais abas") };
+  const tab = (i) => `<a href="#${ABA_ID[i]}"${aba() === ABA_ID[i] ? ' aria-current="page"' : ""}>${esc(t(ABAS[i]))}</a>`;
+  $("#tabs").innerHTML = GRUPOS_ABAS.map(([ids, t0, sub0]) => [ids, t(t0), t(sub0)]).map(([ids, t, sub]) => t ? `<div class="tgrp" role="group" aria-label="${esc(t)}"><div class="tcap"><b>${esc(t)}</b> · ${esc(sub)}${ids.length > 2 ? `<span class="tdica"> · ${TX.dica(ids.length)}</span>` : ""}</div><div class="tscroll"><button class="tarr l" type="button" data-tarr="-1" aria-label="${TX.ant}"><span>‹</span></button><div class="trow">${ids.map(tab).join("")}</div><button class="tarr r" type="button" data-tarr="1" aria-label="${TX.mais}"><span>›</span></button></div></div>` : `<div class="tsolo">${ids.map(tab).join("")}</div>`).join("");
   document.querySelectorAll("#tabs .tscroll").forEach(sc => { const row = sc.querySelector(".trow"), at = row.querySelector("a[aria-current]");
     const upd = () => { sc.classList.toggle("esq", row.scrollLeft > 4); sc.classList.toggle("dir", row.scrollLeft + row.clientWidth < row.scrollWidth - 4); sc.parentElement.classList.toggle("mais", row.scrollWidth > row.clientWidth + 4); };
     if (at && row.scrollWidth > row.clientWidth) { row.style.scrollBehavior = "auto"; row.scrollLeft = Math.max(0, at.offsetLeft - row.offsetLeft - 40); row.style.scrollBehavior = ""; }
@@ -3687,6 +3806,7 @@ function render() {
   ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec })[aba()]();
 }
 addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+{ const r0 = render; render = function () { r0(); traduzTela(); }; }
 addEventListener("resize", () => document.querySelectorAll("#tabs .tscroll").forEach(sc => sc._upd && sc._upd()), { passive: true });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
 new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -3706,6 +3826,7 @@ try { Object.assign(ts, JSON.parse(localStorage.getItem("terr-filtros") || "{}")
 { const E = ["e2", "e3"]; if (E.includes(rs.ord)) rs.ord = "ap"; if (E.includes(ps.x)) ps.x = "cresc"; if (E.includes(ps.y)) ps.y = "ap";
   if (E.includes(rks.ind)) { rks.ind = "ap"; rks.dir = "asc"; } if (E.includes(qd.ord)) qd.ord = "ap"; if (qd.ord === "lucro") qd.ord = "res"; if (fsel.gord === "e3") fsel.gord = "ap"; }
 render();
+if (EN() || PREF.cur === "usd") prefsCarregar().then(render);
 carregar("status").then(s => { STATUS = s; render(); }).catch(() => { STATUS_ERR = true; render(); });
 carregar("safra").then(d => {
   D = d;
