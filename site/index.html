@@ -503,9 +503,9 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&l
    dólar é só de exibição, pela PTAX do Banco Central (cambio.json): saldos pela PTAX do último dia útil do mês da data-base,
    fluxos pela PTAX média dos meses do período. Percentuais e variações continuam calculados em reais.
    Escolhas guardadas no endereço (?lang=en&cur=usd), para mandar o link, e no navegador. */
-// Chave de dólar só aparece quando todos os valores em reais da tela passarem pela conversão (hoje: cartões e tabelas principais;
-// faltam gráficos e alguns indicadores da Safra, Renegociação e Território). Enquanto isso, o painel fica em reais.
-const USD_PRONTO = false;
+// Chave de dólar: ligada na v4, depois de todos os valores em reais passarem pela conversão (conferido aba por aba, R$ contra US$).
+// Valores em R$ que ficam escritos em reais de propósito: limites de método (ex.: "carteira acima de R$ 0,5 bi") e a exportação CSV.
+const USD_PRONTO = true;
 const PREF = (() => { let l = null, c = null; try { const q = new URLSearchParams(location.search); l = q.get("lang"); c = q.get("cur"); } catch (e) {}
   try { l = l || localStorage.getItem("pref-lang"); c = c || localStorage.getItem("pref-cur"); } catch (e) {}
   return { lang: l === "en" ? "en" : "pt", cur: c === "usd" && USD_PRONTO ? "usd" : "brl" }; })();
@@ -517,22 +517,24 @@ const t = (s) => EN() && DIC && DIC[s] != null ? DIC[s] : s;
    Na tradução, {n} e {m} são preenchidos na ordem; {n2} usa o segundo número, para frases que mudam a ordem.
    O que não está no dicionário fica em português. Nenhum cálculo passa por aqui: só o texto exibido. */
 const RX_NUM = /[+\-−]?\d[\d.,]*\d|[+\-−]?\d/g, RX_MES = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:\/\d{2}| \d{1,2}, \d{4})\b/g,
-  RX_VAL = /(?:R\$|US\$) ?[+\-−]?[\d.,]*\d(?: (?:tn|bn|mn|k|tri|bi|mi|mil)\b)?/g;
+  RX_VAL = /(?:R\$|US\$) ?[+\-−]?[\d.,]*\d(?: (?:tn|bn|mn|k|tri|bi|mi|mil)\b)?/g, RX_UNI = /(?:R|US)\$ (?:milhões|bilhões)/g;
 function trSeg(p) {
-  const core = p.trim(); if (!core) return null;
-  const lead = p.slice(0, p.indexOf(core[0])), tail = p.slice(p.lastIndexOf(core[core.length - 1]) + 1);
+  const c0 = p.trim(); if (!c0) return null;
+  const lead = p.slice(0, p.indexOf(c0[0])), tail = p.slice(p.lastIndexOf(c0[c0.length - 1]) + 1), core = c0.replace(/\s{2,}/g, " ");
   if (DIC[core] != null) return lead + DIC[core] + tail;
-  const ms = [], ns = [], vs = [];
+  const ms = [], ns = [], vs = [], us = [];
   const UNEN = { mil: "k", mi: "mn", bi: "bn", tri: "tn" };
-  const k = core.replace(RX_VAL, v => { vs.push(v.replace(/ (mil|mi|bi|tri)$/, (_, u) => " " + UNEN[u])); return "{v}"; }).replace(RX_MES, m => { ms.push(m); return "{m}"; }).replace(RX_NUM, n => { ns.push(n); return "{n}"; });
+  const k = core.replace(RX_UNI, u => { us.push(u.replace("milhões", "millions").replace("bilhões", "billions")); return "{u}"; }).replace(RX_VAL, v => { vs.push(v.replace(/ (mil|mi|bi|tri)$/, (_, u) => " " + UNEN[u])); return "{v}"; }).replace(RX_MES, m => { ms.push(m); return "{m}"; }).replace(RX_NUM, n => { ns.push(n); return "{n}"; });
   if (k === core || DIC[k] == null) return null;
-  let i = 0, j = 0, q = 0;
-  return lead + DIC[k].replace(/\{n(\d)\}/g, (_, x) => ns[+x - 1] ?? "").replace(/\{v\}/g, () => vs[q++] ?? "").replace(/\{m\}/g, () => ms[i++] ?? "").replace(/\{n\}/g, () => ns[j++] ?? "") + tail;
+  let i = 0, j = 0, q = 0, w = 0;
+  return lead + DIC[k].replace(/\{u\}/g, () => us[w++] ?? "").replace(/\{n(\d)\}/g, (_, x) => ns[+x - 1] ?? "").replace(/\{v\}/g, () => vs[q++] ?? "").replace(/\{m\}/g, () => ms[i++] ?? "").replace(/\{n\}/g, () => ns[j++] ?? "") + tail;
 }
 function trParte(v) {
   const r = trSeg(v); if (r != null) return r;
+  const pre = v.match(/^\s*[:;,.)]\s+/);                      // texto que começa logo depois de um <b>rótulo</b>: ": ..."
+  if (pre) { const r2 = trParte(v.slice(pre[0].length)); if (r2 !== v.slice(pre[0].length)) return pre[0] + r2; }
   const k = v.indexOf(": ");
-  if (k > 0) { const a = trSeg(v.slice(0, k + 1)), b = trSeg(v.slice(k + 2)); if (a != null || b != null) return (a ?? v.slice(0, k + 1)) + " " + (b ?? v.slice(k + 2)); }
+  if (k > 0) { const a = trSeg(v.slice(0, k + 1)) ?? ((x) => x == null ? null : x + ":")(trSeg(v.slice(0, k))), b = trSeg(v.slice(k + 2)); if (a != null || b != null) return (a ?? v.slice(0, k + 1)) + " " + (b ?? v.slice(k + 2)); }
   return v;
 }
 function trTexto(v) {
@@ -579,6 +581,26 @@ function fxTaxa(d = FXD.d, tipo = FXD.tipo) {
 }
 const fxv = (v, d, tipo) => { if (!USD() || v == null) return v; const k = fxTaxa(d, tipo); return k ? v / k : null; };
 const MOE = () => USD() ? "US$" : "R$";
+// --- apoio à conversão: cada valor pela PTAX da sua data ---
+// valor em R$ mi -> [número, unidade], para cartões que mostram o número e a unidade separados
+const vU = (mi, d, tipo, dec) => { const v = fxv(mi, d, tipo); if (v == null) return [t("sem câmbio"), ""]; const a = Math.abs(v);
+  return a >= 1e6 ? [nf(v / 1e6, dec ?? 2), " " + UN.tri()] : a >= 1000 ? [nf(v / 1000, dec ?? 1), " " + UN.bi()] : [nf(v, dec ?? 0), " " + UN.mi()]; };
+// em R$ bilhões, sempre na unidade "bi" (sem passar para "tri"), como as tabelas do IF.data e do SCR mostravam antes da chave de moeda
+const brlBi = (vb, d, tipo, dec = 1, miAbaixo = false) => { const v = fxv(vb, d, tipo); if (v == null) return t("sem câmbio"); return miAbaixo && Math.abs(v) < 1 ? `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}` : `${MOE()} ${nf(v, dec)} ${UN.bi()}`; };
+const brlD = (mi, d, tipo, dec) => { const [n, u] = vU(mi, d, tipo, dec); return u ? `${MOE()} ${n}${u}` : n; };     // brl com data própria
+const janelaM = (fim, n) => { const out = []; let [y, m] = fim.slice(0, 7).split("-").map(Number); for (let k = 0; k < n; k++) { out.unshift(`${y}-${String(m).padStart(2, "0")}`); if (!--m) { m = 12; y--; } } return out; };
+const mesSafra = (s, i) => { const y = i < 6 ? s - 1 : s, m = (i + 6) % 12 + 1; return `${y}-${String(m).padStart(2, "0")}`; };   // safra s, mês i (0 = julho)
+const janSafra = (s) => Array.from({ length: 12 }, (_, i) => mesSafra(s, i));
+const mesesAnt = (d) => (Array.isArray(d) ? d : [d]).map(m => m ? `${+m.slice(0, 4) - 1}${m.slice(4, 7)}` : m);           // mesma janela um ano antes
+const fxPts = (pts, tipo = "saldo") => USD() ? pts.map(p => ({ ...p, v: p.v == null ? null : fxv(p.v, p.d, tipo) })) : pts;   // série com data em cada ponto
+const fxSer = (L, tipo = "saldo") => USD() ? L.map(l => ({ ...l, pts: fxPts(l.pts, tipo) })) : L;
+const brlR = (mi, dec) => Math.abs(mi) >= 1000 ? `R$ ${nf(mi / 1000, dec ?? 1)} ${UN.bi()}` : `R$ ${nf(mi, dec ?? 0)} ${UN.mi()}`;   // sempre em reais (textos de método que citam valores em R$)
+const mesesSem = (c) => { const y = 2000 + +String(c).slice(-2), a = String(c)[0] === "1" ? 1 : 7; return Array.from({ length: 6 }, (_, i) => `${y}-${String(a + i).padStart(2, "0")}`); };   // "1S26" -> jan a jun/26
+const fxSem = (sem) => USD() ? sem.map(z => ({ ...z, lucro: z.lucro == null ? null : fxv(z.lucro, mesesSem(z.s), "fluxo") })) : sem;
+const brlMiN = (v) => v == null ? "—" : Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 1)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`;   // valor já convertido
+const eixoMi = (v) => Math.abs(v) >= 1000 ? `${nf(v / 1000, 1)} ${UN.bi()}` : `${nf(v, 1)} ${UN.mi()}`;
+const qMesesPer = (desloca = 0) => (typeof Q !== "undefined" && Q ? qJanela(desloca).map(i => qMeses()[i]).filter(Boolean) : FXD.d);   // meses do período de resultado escolhido
+const rotBi = (mi) => `${MOE()} ${mi ? "milhões" : "bilhões"}`;     // em inglês, o tradutor troca por {u}     // rótulo de eixo
 const UN = { tri: () => EN() ? "tn" : "tri", bi: () => EN() ? "bn" : "bi", mi: () => EN() ? "mn" : "mi", mil: () => EN() ? "k" : "mil" };
 const nf = (v, d = 1) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -588,7 +610,7 @@ const safraLbl = (s) => `${s - 1}/${String(s).slice(2)}`;
 const MES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dmy = (iso) => { const [y, m, d] = iso.split("-"); return EN() ? `${MES_EN[+m - 1]} ${+d}, ${y}` : `${d}/${m}/${y}`; };
 // valores em R$ milhões; com dólar, convertidos pela PTAX do contexto da tela (FXD)
-const brl = (mi, dec) => { mi = fxv(mi); if (mi == null) return t("sem câmbio"); return Math.abs(mi) >= 1000 ? `${MOE()} ${nf(mi / 1000, dec ?? (Math.abs(mi) >= 100000 ? 0 : 1))} ${UN.bi()}` : `${MOE()} ${nf(mi, dec ?? 0)} ${UN.mi()}`; };
+const brl = (mi, dec, d, tipo) => { mi = fxv(mi, d, tipo); if (mi == null) return t("sem câmbio"); return Math.abs(mi) >= 1000 ? `${MOE()} ${nf(mi / 1000, dec ?? (Math.abs(mi) >= 100000 ? 0 : 1))} ${UN.bi()}` : `${MOE()} ${nf(mi, dec ?? 0)} ${UN.mi()}`; };
 const pct = (a, p) => p ? (a / p - 1) * 100 : null;
 const sgn = (v, d = 1, suf = "%") => { if (v == null || !isFinite(v)) return "—"; const r = Number(Number(v).toFixed(d)) + 0; return `${r > 0 ? "+" : ""}${nf(r, d)}${suf}`; };
 const cls = (v) => v == null ? "flat" : v > 0.05 ? "up" : v < -0.05 ? "down" : "flat";
@@ -834,41 +856,43 @@ function kpis() {
   const ref = refTxt(), src = "SICOR";
   const fin = st.fin === "all" ? "" : ` · ${finNome().toLowerCase()}`;
   const k = (lbl, v, unit, chg, cl, foot) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${v}<small>${unit}</small></div><div class="chg ${cl}">${chg}</div><div class="src">${foot}</div></div>`;
-  const v1 = pct(a, p);
+  const v1 = pct(a, p), aU = vU(a), totU = vU(tot, janSafra(s - 1), "fluxo"), tkC = fxv(tk), tkpC = fxv(tkp, mesesAnt(FXD.d), "fluxo");
   return `<div class="kpis">
-    ${k(`Contratado ${perNo()} ${safraLbl(s)}${fin}`, a >= 1000 ? nf(a / 1000, 1) : nf(a, 0), a >= 1000 ? " bi" : " mi", `${arrow(v1)}${sgn(v1)} contra ${brl(p)}`, cls(v1), `${ref} · contra ${pontoTxt()} · ${src}`)}
+    ${k(`Contratado ${perNo()} ${safraLbl(s)}${fin}`, aU[0], aU[1], `${arrow(v1)}${sgn(v1)} contra ${brl(p, undefined, mesesAnt(FXD.d), "fluxo")}`, cls(v1), `${ref} · contra ${pontoTxt()} · ${src}`)}
     ${k("Operações contratadas", nf(qa, 0), "", `${arrow(pct(qa, qp))}${sgn(pct(qa, qp))} contra ${nf(qp, 0)}`, cls(pct(qa, qp)), `${ref} · todas as finalidades · ${src}`)}
-    ${k("Valor médio por operação", nf(tk, 0), " mil", `${arrow(pct(tk, tkp))}${sgn(pct(tk, tkp))} contra R$ ${nf(tkp, 0)} mil`, "flat", `${ref} · R$ mil${st.fin === "all" ? "" : " · valor da finalidade ÷ todas as operações"}`)}
+    ${k("Valor médio por operação", nf(tkC, 0), " " + UN.mil(), `${arrow(pct(tk, tkp))}${sgn(pct(tk, tkp))} contra ${MOE()} ${nf(tkpC, 0)} ${UN.mil()}`, "flat", `${ref} · ${MOE()} ${UN.mil()}${st.fin === "all" ? "" : " · valor da finalidade ÷ todas as operações"}`)}
     ${st.esc === "sfn" ? (() => { const u = ufLocal() !== "BR" && comp("sfn", ufLocal()) ? ufLocal() : "MG", cu = comp("sfn", u), cb = comp("sfn", "BR");
         return k(`Participação de ${u} no Brasil`, nf(val(cu.a) / val(cb.a) * 100, 1), "%", `${sgn(val(cu.a) / val(cb.a) * 100 - val(cu.p) / val(cb.p) * 100, 1, " p.p.")} sobre ${pontoTxt()}`, "flat", `${ref} · local da operação · ${src}`); })()
       : k(`Participação no SFN · ${geoNome()}`, nf(share, share < 1 ? 2 : 1), "%", `${arrow(share - shareP)}${sgn(share - shareP, share < 1 ? 2 : 1, " p.p.")} sobre ${nf(shareP, share < 1 ? 2 : 1)}%`, cls(share - shareP), `${ref} · contra ${pontoTxt()} · ${src}`)}
-    ${k(st.per === "safra" ? `Safra ${safraLbl(s - 1)} fechada` : `${perI()[1]} de ${safraLbl(s - 1)} fechado`, tot >= 1000 ? nf(tot / 1000, 1) : nf(tot, 0), tot >= 1000 ? " bi" : " mi", `${sgn(pct(tot, tot2))} sobre ${safraLbl(s - 2)}`, cls(pct(tot, tot2)), `${st.per === "safra" ? `jul/${String(s - 2).slice(2)} a jun/${String(s - 1).slice(2)}` : `${perMes()} de ${safraLbl(s - 1)}`} · ${src}`)}
+    ${k(st.per === "safra" ? `Safra ${safraLbl(s - 1)} fechada` : `${perI()[1]} de ${safraLbl(s - 1)} fechado`, totU[0], totU[1], `${sgn(pct(tot, tot2))} sobre ${safraLbl(s - 2)}`, cls(pct(tot, tot2)), `${st.per === "safra" ? `jul/${String(s - 2).slice(2)} a jun/${String(s - 1).slice(2)}` : `${perMes()} de ${safraLbl(s - 1)}`} · ${src}`)}
   </div>`;
 }
 function curva() {
   const e = escopo(st.esc), s = S(), c = cor(e.cor), kr = kRef();
   const tot = (x) => (ser(st.esc, st.geo, x) || []).reduce((t, r) => t + val(r), 0), emMi = Math.max(tot(s), tot(s - 1), tot(s - 2)) < 1000, dv = emMi ? 1 : 1000;   // instituição pequena: R$ milhões
-  const acum = (rows, upto) => { let t = 0; return rows.map((r, i) => i > upto ? null : (t += val(r)) / dv); };
+  // em dólar, cada mês pela PTAX média do mês de emissão
+  const vm = (r, sx, i) => fxv(val(r), mesSafra(sx, i), "fluxo") ?? 0;
+  const acum = (rows, upto, sx) => { let t = 0; return rows.map((r, i) => i > upto ? null : (t += vm(r, sx, i)) / dv); };
   const L = [
-    ser(st.esc, st.geo, s - 2) ? { name: safraLbl(s - 2), v: acum(ser(st.esc, st.geo, s - 2), 11), c: css("--faint"), w: 1.4, dash: "2 4" } : null,
-    { name: safraLbl(s - 1), v: acum(ser(st.esc, st.geo, s - 1), 11), c: css("--grafite-2"), w: 1.8, dash: "6 4" },
-    { name: safraLbl(s), v: acum(ser(st.esc, st.geo, s), kr), c, w: 3 },
+    ser(st.esc, st.geo, s - 2) ? { name: safraLbl(s - 2), v: acum(ser(st.esc, st.geo, s - 2), 11, s - 2), c: css("--faint"), w: 1.4, dash: "2 4" } : null,
+    { name: safraLbl(s - 1), v: acum(ser(st.esc, st.geo, s - 1), 11, s - 1), c: css("--grafite-2"), w: 1.8, dash: "6 4" },
+    { name: safraLbl(s), v: acum(ser(st.esc, st.geo, s), kr, s), c, w: 3 },
   ];
   const Lf = L.filter(Boolean);
   const mens = [
-    { name: safraLbl(s - 1), v: ser(st.esc, st.geo, s - 1).map(r => val(r)), c: css("--grafite-2") },
-    { name: safraLbl(s), v: ser(st.esc, st.geo, s).map((r, i) => i > kr ? null : val(r)), c },
+    { name: safraLbl(s - 1), v: ser(st.esc, st.geo, s - 1).map((r, i) => vm(r, s - 1, i)), c: css("--grafite-2") },
+    { name: safraLbl(s), v: ser(st.esc, st.geo, s).map((r, i) => i > kr ? null : vm(r, s, i)), c },
   ];
   const tit = `${e.nome} · ${geoNome()} · ${finNome().toLowerCase()}`;
   return `<div class="grid2">` +
     block("Acumulado da safra, mês a mês", tit,
       legend(Lf.map(l => ({ name: `Safra ${l.name}`, c: l.c, dash: !!l.dash }))) +
-      lineChart(Lf, { fmt: v => nf(v, emMi || v >= 10 ? 0 : 1), label: `Acumulado da safra em R$ ${emMi ? "milhões" : "bilhões"}`, note: k => cur() && k >= kr - 1 && k <= kr ? "mês em consolidação" : "" }),
-      `R$ ${emMi ? "milhões" : "bilhões"}, valor contratado acumulado desde julho · ${fonteLink()}`) +
+      lineChart(Lf, { fmt: v => nf(v, emMi || v >= 10 ? 0 : 1), label: `Acumulado da safra em ${rotBi(emMi)}`, note: k => cur() && k >= kr - 1 && k <= kr ? "mês em consolidação" : "" }),
+      `${rotBi(emMi)}, valor contratado acumulado desde julho${USD() ? ", cada mês pela PTAX média do mês" : ""} · ${fonteLink()}`) +
     block("Contratação mensal", tit,
       legend([{ name: `Safra ${safraLbl(s - 1)}`, c: css("--grafite-2"), box: true }, { name: `Safra ${safraLbl(s)}`, c, box: true }].concat(cur() ? [{ name: "Mês em consolidação (hachurado)", c, bg: `repeating-linear-gradient(135deg, ${c} 0 2px, color-mix(in srgb, ${c} 30%, #fff) 2px 5px)`, box: true }] : [])) +
-      barMonthly(mens, { fmt: v => v >= 1000 ? nf(v / 1000, v % 1000 ? 1 : 0) + " bi" : v ? nf(v, 0) + " mi" : "0", hatch: consolida(), label: "Contratação mensal" }),
-      `Valor contratado por mês de emissão, em R$ · ${fonteLink()}`) +
+      barMonthly(mens, { fmt: v => v >= 1000 ? nf(v / 1000, v % 1000 ? 1 : 0) + " " + UN.bi() : v ? nf(v, 0) + " " + UN.mi() : "0", hatch: consolida(), label: "Contratação mensal" }),
+      `Valor contratado por mês de emissão, em ${MOE()}${USD() ? " (PTAX média de cada mês)" : ""} · ${fonteLink()}`) +
     `</div>`;
 }
 function cortes() {
@@ -885,8 +909,8 @@ function cortes() {
     const v = cur == null ? null : cp ? pct(val(cp.a), val(cp.p)) : pct(cur, parc ? sum(rs[1], a, Math.min(b, kr)) : sum(rs[1], a, b));
     const vPrev = pct(sum(rs[1], a, b), sum(rs[0], a, b));
     const selP = ["t1", "t2", "t3", "t4", "s1", "s2", "safra"][idx] === st.per;
-    return `<tr class="${idx === 6 ? "tot" : idx >= 4 ? "sub" : ""}${selP ? " selp" : ""}"><td>${nm}</td><td class="num">${brl(sum(rs[0], a, b))}</td><td class="num">${brl(sum(rs[1], a, b))}<small class="${cls(vPrev)}">${sgn(vPrev)}</small></td>
-      <td class="num ${cur == null ? "part" : ""}">${cur == null ? "a contratar" : brl(cur)}${parc ? `<small>até ${MES[kr]}</small>` : ""}</td>
+    return `<tr class="${idx === 6 ? "tot" : idx >= 4 ? "sub" : ""}${selP ? " selp" : ""}"><td>${nm}</td><td class="num">${brl(sum(rs[0], a, b), undefined, janSafra(s - 2).slice(a, b + 1), "fluxo")}</td><td class="num">${brl(sum(rs[1], a, b), undefined, janSafra(s - 1).slice(a, b + 1), "fluxo")}<small class="${cls(vPrev)}">${sgn(vPrev)}</small></td>
+      <td class="num ${cur == null ? "part" : ""}">${cur == null ? "a contratar" : brl(cur, undefined, janSafra(s).slice(a, Math.min(b, kr) + 1), "fluxo")}${parc ? `<small>até ${MES[kr]}</small>` : ""}</td>
       <td class="num ${cls(v)}">${v == null ? "—" : sgn(v)}${parc ? `<small>contra ${cp ? `até ${dmy(D.meta.ref_anterior)}` : `${MES[a]}–${MES[kr]} de ${safraLbl(s - 1)}`}</small>` : ""}</td></tr>`;
   }).join("");
   return block("Cortes da safra por trimestre e semestre", `${escopo(st.esc).nome} · ${geoNome()} · ${finNome().toLowerCase()}`,
@@ -981,11 +1005,11 @@ function faixaSafra() {
   const vals = [...G.values()].filter(x => x > 0), pos = a > 0 ? vals.filter(x => x > a).length + 1 : null;
   const falta = !rows.length ? "sem operação de crédito rural no SICOR nas safras do painel" : !(a > 0 || z.p > 0) ? `sem operação ${perNo()} ${safraLbl(S())} ${emUF(geo)}${st.fin === "all" ? "" : " nesta finalidade"}` : "";
   return faixaInst({ i: i0, contra: `${e.nome} ${emUF(geo)}`, falta, meta: membro || st.esc === "sfn" ? "" : `Fora do recorte ${nE}: participação calculada sobre o SFN.`, kpis: `<div class="kpis">
-    ${kpiBox(`Contratado ${perNo()} ${safraLbl(S())}${st.fin === "all" ? "" : " · " + esc(finNome().toLowerCase())}`, brl(a, 1).replace("R$ ", ""), "", v == null ? "" : `${arrow(v)}${sgn(v)} contra ${pontoTxt()}`, cls(v), `${vR == null ? "" : `${nE}: ${sgn(vR)} · `}${refTxt()} · SICOR`)}
-    ${kpiBox("Operações", nf(z.q, 0), "", z.q ? `R$ ${nf(sum4(z.a) / z.q * 1000, 0)} mil por operação` : "", "flat", "todas as finalidades")}
+    ${kpiBox(`Contratado ${perNo()} ${safraLbl(S())}${st.fin === "all" ? "" : " · " + esc(finNome().toLowerCase())}`, brl(a, 1).replace(/^(?:R|US)\$ /, ""), "", v == null ? "" : `${arrow(v)}${sgn(v)} contra ${pontoTxt()}`, cls(v), `${vR == null ? "" : `${nE}: ${sgn(vR)} · `}${refTxt()} · SICOR`)}
+    ${kpiBox("Operações", nf(z.q, 0), "", z.q ? `${MOE()} ${nf(fxv(sum4(z.a) / z.q * 1000), 0)} ${UN.mil()} por operação` : "", "flat", "todas as finalidades")}
     ${kpiBox(membro ? `Participação em ${nE}` : `Participação no SFN ${emUF(geo)}`, nf(a / val(membro ? c.a : cS.a) * 100, 2), "%", membro ? `${nf(a / val(cS.a) * 100, 2)}% do SFN ${emUF(geo)}` : "", "flat", `valor contratado · ${refTxt()}`)}
     ${kpiBox(`Posição ${membro || st.esc === "sfn" ? "no recorte" : "contra o recorte"}`, pos == null ? "—" : `${pos}ª`, "", pos == null ? "" : `entre ${vals.length + 1} instituições com operação`, "flat", "pelo valor contratado no período")}
-    ${kpiBox(st.per === "safra" ? `Safra ${safraLbl(S() - 1)}` : `${perI()[1]} de ${safraLbl(S() - 1)}`, brl(z.t, 1).replace("R$ ", ""), "", cur() ? "período inteiro" : "fechada", "flat", "todas as finalidades · SICOR")}
+    ${kpiBox(st.per === "safra" ? `Safra ${safraLbl(S() - 1)}` : `${perI()[1]} de ${safraLbl(S() - 1)}`, brlD(z.t, janSafra(S() - 1).slice(perI()[2], perI()[3] + 1), "fluxo", 1).replace(/^(?:R|US)\$ /, ""), "", cur() ? "período inteiro" : "fechada", "flat", "todas as finalidades · SICOR")}
   </div>` });
 }
 function mapaInst() {
@@ -1065,7 +1089,7 @@ function notas() {
   return `<section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler a aba Safra</h3></header><div class="methods">
     <p><b>Fonte.</b> Microdados de operações da <a href="${esc(m.url)}" target="_blank" rel="noopener">Matriz de Dados do Crédito Rural (SICOR)</a>, Banco Central. Arquivo do ano corrente publicado em ${esc(new Date(m.arquivo_last_modified).toLocaleDateString("pt-BR"))}, com operações emitidas até ${dmy(m.ref)}. Cadastro: ${esc(m.cadastro)}.</p>
     <p><b>Safra.</b> Julho a junho. O valor é o contratado na emissão (VL_PARC_CREDITO), sem CPR e sem títulos do agro. "Mesmo ponto" compara emissões até ${dmy(m.ref)} com emissões até ${dmy(m.ref_anterior)}.</p>
-    <p><b>Meses em consolidação.</b> O SICOR recebe registros com atraso. Em setembro, relatório da Faesp com dados do BC somava R$ 44,3 bi em jul–ago/26; o arquivo de outubro já soma ${brl((ser("sfn","BR",s)[0].slice(0,4).reduce((a,b)=>a+b,0)+ser("sfn","BR",s)[1].slice(0,4).reduce((a,b)=>a+b,0)))} para os mesmos meses. Por isso, os dois últimos meses aparecem hachurados e a queda da safra corrente tende a diminuir nas próximas atualizações. Para jul–ago/25 os dois números batem (R$ 71,3 bi e ${brl(ser("sfn","BR",s-1)[0].slice(0,4).reduce((a,b)=>a+b,0)+ser("sfn","BR",s-1)[1].slice(0,4).reduce((a,b)=>a+b,0))}).</p>
+    <p><b>Meses em consolidação.</b> O SICOR recebe registros com atraso. Em setembro, relatório da Faesp com dados do BC somava R$ 44,3 bi em jul–ago/26; o arquivo de outubro já soma ${brlR((ser("sfn","BR",s)[0].slice(0,4).reduce((a,b)=>a+b,0)+ser("sfn","BR",s)[1].slice(0,4).reduce((a,b)=>a+b,0)))} para os mesmos meses. Por isso, os dois últimos meses aparecem hachurados e a queda da safra corrente tende a diminuir nas próximas atualizações. Para jul–ago/25 os dois números batem (R$ 71,3 bi e ${brlR(ser("sfn","BR",s-1)[0].slice(0,4).reduce((a,b)=>a+b,0)+ser("sfn","BR",s-1)[1].slice(0,4).reduce((a,b)=>a+b,0))}).</p>
     <p><b>Local.</b> Brasil ou o estado escolhido, pelo estado da operação (local do empreendimento), não pela sede da instituição. Os recortes de cada estado (Cooperativas, Sicoob, Sicredi e solteiras) usam a UF da sede da cooperativa no cadastro do BC: Sicoob SP reúne singulares Sicoob com sede em SP, onde quer que a operação esteja. Central Crediminas e Central Cecremge reúnem as singulares filiadas a cada central na relação atual do BC.</p>
     <p><b>Escopos.</b> Cooperativas = singulares e centrais; Banco Sicoob e Banco Sicredi ficam em "Bancos". Nesta aba, "Bancos" reúne todas as instituições que não são cooperativas (bancos, agências de fomento e demais). Sistemas pelo nome da central de filiação no cadastro do BC (Sicoob, Sicredi, Cresol, Unicred, Ailos, Credisis, Uniprime); solteiras são singulares sem central. Conglomerado Sicoob e Conglomerado Sicredi somam cooperativas, centrais e o banco cooperativo do sistema. No ranking por conglomerado, os bancos seguem o conglomerado prudencial do IF.data (ex.: Banco John Deere entra no conglomerado Bradesco). Bancos digitais seguem a lista fixa do projeto; nesta safra operam no rural: ${esc((m.digitais_com_operacao || []).join(", "))}. Unicred não registra operações rurais no período.</p>
     <p><b>Nomes.</b> Número e nome das cooperativas Sicoob pela <a href="https://www.sicoob.com.br/documents/128035770/192856421/Lista_dos_DPO-Cooperativa-Central-CCS.pdf" target="_blank" rel="noopener">lista oficial do Sicoob</a> (encarregados de dados, com CNPJ), cruzada com a relação de instituições do BC. Na lista, Ascicred (4034) e Vale do Aço (4036) aparecem com CNPJ de outras cooperativas; o número foi associado pelo nome. Demais cooperativas pelo nome da razão social. Razão social completa aparece abaixo do nome no ranking.</p>
@@ -1238,7 +1262,7 @@ function blocoModal() {
   it = it.sort((a, b) => b.cart - a.cart).slice(0, 14);
   const mx = Math.max(...it.map(x => x.inad), 1);
   const rows = it.map(x => { const p = prev.get(x.cli + "|" + x.mod), dv = p ? x.inad - p.inad : null;
-    return `<tr><td>${esc(x.mod)}<small>${x.cli}</small></td><td class="num">R$ ${nf(x.cart, 1)} bi</td><td class="num"><b>${nf(x.inad, 2)}%</b></td><td class="bar-cell"><span class="b" style="width:calc(${x.inad / mx * 100}% - 8px);background:var(--down)"></span></td><td class="num ${dv == null ? "flat" : dv > 0.05 ? "down" : dv < -0.05 ? "up" : "flat"}">${dv == null ? "—" : sgn(dv, 2, " p.p.")}</td><td class="num">${nf(x.a15, 2)}%</td><td class="num">${nf(x.ap, 2)}%</td></tr>`; }).join("");
+    return `<tr><td>${esc(x.mod)}<small>${x.cli}</small></td><td class="num">${brlBi(x.cart, R.scr.ref, "saldo", 1)}</td><td class="num"><b>${nf(x.inad, 2)}%</b></td><td class="bar-cell"><span class="b" style="width:calc(${x.inad / mx * 100}% - 8px);background:var(--down)"></span></td><td class="num ${dv == null ? "flat" : dv > 0.05 ? "down" : dv < -0.05 ? "up" : "flat"}">${dv == null ? "—" : sgn(dv, 2, " p.p.")}</td><td class="num">${nf(x.a15, 2)}%</td><td class="num">${nf(x.ap, 2)}%</td></tr>`; }).join("");
   return block(`Onde está o atraso · por modalidade`, `${{ sfn: "SFN", bancos: "Bancos", coop: "Cooperativas" }[scrSeg()]} · ${rs.geo === "BR" ? "Brasil" : "Minas Gerais"} · ${ym(d1)} · maiores carteiras`,
     `<div class="tbl-wrap"><table><thead><tr><th>Modalidade</th><th class="num">Carteira</th><th class="num">Inad. > 90d</th><th></th><th class="num">12 meses</th><th class="num">Atraso 15–90</th><th class="num">Ativo probl.</th></tr></thead><tbody>${rows}</tbody></table></div>`,
     `Modalidades com carteira acima de R$ 0,5 bi. Variação contra ${ym(d0)}. ${linkR("scr")}`);
@@ -1248,7 +1272,7 @@ function tabelaEscopos() {
   const rows = ids.map(id => { const e = rEsc(id), f = lastOf(R.ifd.serie[id]), fy = f ? atD(R.ifd.serie[id], backM(f.d, 12)) : null;
     const dI = f && fy ? f.inad - fy.inad : null;
     return `<tr${id === rs.esc ? ' style="background:var(--panel)"' : ""}><td><span class="dot" style="background:${cor(e.cor)}"></span>${esc(e.nome)}</td>
-      <td class="num">${f ? "R$ " + nf(f.cart, 0) + " bi" : "—"}</td><td class="num"><b>${f ? nf(f.inad, 2) + "%" : "—"}</b><small class="${dI == null ? "" : dI > 0.05 ? "down" : dI < -0.05 ? "up" : ""}">${dI == null ? "" : sgn(dI, 2, " p.p.")}</small></td><td class="num">${f ? nf(f.ap, 2) + "%" : "—"}</td>
+      <td class="num">${f ? brlBi(f.cart, R.ifd.ref, "saldo", 0) : "—"}</td><td class="num"><b>${f ? nf(f.inad, 2) + "%" : "—"}</b><small class="${dI == null ? "" : dI > 0.05 ? "down" : dI < -0.05 ? "up" : ""}">${dI == null ? "" : sgn(dI, 2, " p.p.")}</small></td><td class="num">${f ? nf(f.ap, 2) + "%" : "—"}</td>
       <td class="num">${f?.prov == null ? "—" : nf(f.prov, 2) + "%"}</td><td class="num">${f?.cob == null ? "—" : nf(f.cob, 0) + "%"}</td><td class="num">${f?.basil == null ? "—" : nf(f.basil, 1) + "%"}</td></tr>`; }).join("");
   return block("Qualidade da carteira por escopo", `IF.data ${ym(R.ifd.ref)} · carteira, inadimplência, ativos problemáticos (estágio 3), provisão, cobertura e Basileia`,
     `<div class="tbl-wrap"><table><thead><tr><th>Escopo</th><th class="num">Carteira</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl. (E3)</th><th class="num">Provisão / cart.</th><th class="num">Cobertura</th><th class="num">Basileia</th></tr></thead><tbody>${rows}</tbody></table></div>`,
@@ -1337,7 +1361,7 @@ function renderRiscoRank() {
     <input id="rbusca" type="search" placeholder="Buscar instituição ou CNPJ" value="${esc(rs.busca)}" aria-label="Buscar instituição"></div>
     <div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Carteira (IF.data)</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl. (E3)</th><th class="num">Provisão / cart.</th><th class="num">Cobertura</th><th class="num">Basileia</th></tr></thead><tbody>
     ${pinaLinha(list, shown, i => i.id === INSTG, (i, k, c) => `<tr${c ? ` class="${c}"` : ""}><td><div class="inst-name"><span class="dot" style="background:${i.tipo === "coop" ? cor(rEsc(i.sistema || "outras")?.cor || "#A3ACA8") : instCorR(i)}"></span><span>${linkFicha(i.id, esc(i.curto))}${c.includes("pino") ? `<span class="tag">${k + 1}ª</span>` : ""}${i.central ? `<span class="tag">${i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small title="${esc(i.nome)}">${esc((i.nome || "").slice(0, 60))}${i.uf ? " · " + i.uf : ""}</small></span></div></td>
-      <td class="num">${(i.cart ?? i.cartc) >= 1 ? "R$ " + nf(i.cart ?? i.cartc, 1) + " bi" : "R$ " + nf((i.cart ?? i.cartc) * 1000, 0) + " mi"}</td>${td(i.inad)}${td(i.ap)}${td(i.prov)}${td(i.cob, 0)}${td(i.basil, 1)}</tr>`) || `<tr><td colspan="7" class="empty">Nenhuma instituição encontrada.</td></tr>`}
+      <td class="num">${brlBi(i.cart ?? i.cartc, R.ifd.ref, "saldo", 1, true)}</td>${td(i.inad)}${td(i.ap)}${td(i.prov)}${td(i.cob, 0)}${td(i.basil, 1)}</tr>`) || `<tr><td colspan="7" class="empty">Nenhuma instituição encontrada.</td></tr>`}
     </tbody></table></div>
     ${list.length > 25 && !q ? `<button class="linkbtn" id="rmore" type="button">${rs.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${list.length}`}</button>` : ""}
     <div class="meta">Carteira, inadimplência, ativos problemáticos (estágio 3), provisão, cobertura e Basileia do IF.data (trimestral). Bancos aparecem por conglomerado prudencial. ${linkR("ifd")}</div>`;
@@ -1386,7 +1410,7 @@ const PRESETS = [["Crescimento × risco", "cresc", "ap"], ["Rentabilidade × ris
 const pm = (id) => P.metricas.find(m => m.id === id);
 const pTri = () => ps.tri && P.meta.trimestres.includes(ps.tri) ? ps.tri : P.meta.trimestres[P.meta.trimestres.length - 1];
 const noUni = (i) => ps.uni === "top5d" ? i.escopos.some(e => e === "top5" || e === "digitais") : i.escopos.includes(ps.uni);
-const pFmt = (id, v) => v == null ? "—" : id === "cart" || id === "amp" || id === "cart_ifd" ? (v >= 1 ? "R$ " + nf(v, 1) + " bi" : "R$ " + nf(v * 1000, 0) + " mi") : nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%";
+const pFmt = (id, v, d) => v == null ? "—" : id === "cart" || id === "amp" || id === "cart_ifd" ? brlBi(v, d || (typeof pTri === "function" && P ? pTri() : undefined), "saldo", 1, true) : nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%";
 const median = (a) => { const s = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); if (!s.length) return null; const k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 const quant = (a, q) => { const s = a.filter(v => v != null).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.round(q * (s.length - 1))))] : null; };
 function pCor(i) {
@@ -1579,11 +1603,11 @@ function tabelaDRE(x, xa, xg, nome, nomeG) {   // valores do período (R$ mi), %
   const pc = (o, k) => o?.v && o.v.rec ? o.v[k] / o.v.rec * 100 : null;
   const var_ = (k) => { const a = x.v[k], b = xa?.v?.[k]; return b > 0 && xa.v.rec && b >= xa.v.rec * 0.01 ? pct(a, b) : null; };   // base irrisória: variação sem sentido
   const bom = (k, d) => d == null ? "flat" : ["capt", "prov", "pess", "adm", "depr", "trib", "out_d"].includes(k) ? cls(-d) : cls(d);
-  const rows = L.map(([k, n, t]) => `<tr${t === "tot" ? ' class="tot"' : ""}><td>${t === "tot" ? `<b>${n}</b>` : `<span class="flat">${t}</span> ${n}`}</td><td class="num">${t === "tot" ? "<b>" : ""}${brlMi(x.v[k])}${t === "tot" ? "</b>" : ""}</td><td class="num">${k === "rec" ? "100%" : nf(pc(x, k), 1) + "%"}</td>
-    <td class="num">${xa?.v ? brlMi(xa.v[k]) : "—"}</td><td class="num"><span class="${bom(k, var_(k))}">${sgn(var_(k))}</span></td><td class="num">${xg?.v ? (k === "rec" ? "100%" : nf(pc(xg, k), 1) + "%") : "—"}</td></tr>`).join("");
+  const rows = L.map(([k, n, t]) => `<tr${t === "tot" ? ' class="tot"' : ""}><td>${t === "tot" ? `<b>${n}</b>` : `<span class="flat">${t}</span> ${n}`}</td><td class="num">${t === "tot" ? "<b>" : ""}${brlMi(x.v[k], qMesesPer(), "fluxo")}${t === "tot" ? "</b>" : ""}</td><td class="num">${k === "rec" ? "100%" : nf(pc(x, k), 1) + "%"}</td>
+    <td class="num">${xa?.v ? brlMi(xa.v[k], qMesesPer(-12), "fluxo") : "—"}</td><td class="num"><span class="${bom(k, var_(k))}">${sgn(var_(k))}</span></td><td class="num">${xg?.v ? (k === "rec" ? "100%" : nf(pc(xg, k), 1) + "%") : "—"}</td></tr>`).join("");
   const ind = [["roe", "ROE", 1, "alto"], ["roa", "ROA", 2, "alto"], ["efic", "Eficiência", 1, "baixo"]].map(([k, n, d, m]) => { const dv = x[k] != null && xa?.[k] != null ? x[k] - xa[k] : null;
     return `<tr><td>${n}${qAnual() && k !== "efic" ? " <small>anualizado</small>" : ""}</td><td class="num"><b>${x[k] == null ? "—" : nf(x[k], d) + "%"}</b></td><td></td><td class="num">${xa?.[k] == null ? "—" : nf(xa[k], d) + "%"}</td><td class="num"><span class="${dv == null ? "flat" : m === "alto" ? cls(dv) : cls(-dv)}">${sgn(dv, d, " p.p.")}</span></td><td class="num">${xg?.[k] == null ? "—" : nf(xg[k], d) + "%"}</td></tr>`; }).join("");
-  return block(`Resultado em valores · ${esc(nome)}`, `${esc(qPerTxt())} · R$ e % da receita total`, `<div class="tbl-wrap"><table><thead><tr><th>Linha</th><th class="num">Valor</th><th class="num">% da receita</th><th class="num">Mesmo período do ano anterior</th><th class="num">Variação</th><th class="num">${esc(nomeG)}, % da receita</th></tr></thead><tbody>${rows}${ind}</tbody></table></div>`,
+  return block(`Resultado em valores · ${esc(nome)}`, `${esc(qPerTxt())} · ${MOE()} e % da receita total`, `<div class="tbl-wrap"><table><thead><tr><th>Linha</th><th class="num">Valor</th><th class="num">% da receita</th><th class="num">Mesmo período do ano anterior</th><th class="num">Variação</th><th class="num">${esc(nomeG)}, % da receita</th></tr></thead><tbody>${rows}${ind}</tbody></table></div>`,
     `Tesouraria líquida das despesas correspondentes; quando negativa, entra como despesa em "outras despesas". Variação só quando o valor do ano anterior foi positivo e de ao menos 1% da receita. ${xa ? "" : "Sem o mesmo período do ano anterior na base (balancetes desde jan/25). "}Balancetes Cosif.`);
 }
 function qPerCtrl() {                       // mesmo seletor de período da aba Resultados, para usar dentro de outras abas
@@ -1593,7 +1617,7 @@ function qPerCtrl() {                       // mesmo seletor de período da aba 
     : `<select id="qmes" class="sel" aria-label="Mês">${qMeses().slice().reverse().map(d => `<option value="${d}"${d === qMes() ? " selected" : ""}>${ym(d)}</option>`).join("")}</select>`;
   return `<div class="rank-tools"><div class="fgroup"><span class="flabel">Resultado · período</span><div class="seg">${[["r12", "12 meses"], ["ytd", "Acumulado no exercício"], ["mes", "Mensal"]].map(([k, n]) => `<button type="button" data-qper="${k}" aria-pressed="${per === k}">${n}</button>`).join("")}</div></div>${sel}</div>`;
 }
-const brlMi = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 1)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`; };
+const brlMi = (v, d, tipo) => { if (v == null) return "—"; v = fxv(v, d, tipo); if (v == null) return t("sem câmbio"); return Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 1)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`; };
 function filtrosRes() {
   const chips = seletorRecorte(Q.escopos.map(e => e.id), qs.esc, (id) => { qs.esc = id; qs.all = false;
     try { localStorage.setItem("res-filtros", JSON.stringify({ esc: qs.esc, ate: qs.ate, per: qs.per, ano: qs.ano, mes: qs.mes })); } catch (e) {} });
@@ -1677,14 +1701,14 @@ function blocosCredRes(e, x, PT, link, mI) {     // mI: série mensal da institu
     ${kpiBox("Taxa média da carteira", nf(x.taxa, 1), "%", dl(x.taxa, x0?.taxa), "flat", `receita de crédito / carteira média${qAnual() || ", 12 meses"}`)}
     ${kpiBox("Custo com provisões", nf(x.cprov, 2), "%", dl(x.cprov, x0?.cprov), x0 && x.cprov > x0.cprov + 0.05 ? "down" : x0 && x.cprov < x0.cprov - 0.05 ? "up" : "flat", `provisão líquida / carteira média${qAnual()}`)}
     ${kpiBox("Rendimento ajustado ao risco", nf(x.rend, 1), "%", dl(x.rend, x0?.rend), x0 && x.rend > x0.rend + 0.05 ? "up" : x0 && x.rend < x0.rend - 0.05 ? "down" : "flat", "taxa da carteira menos custo com provisões")}
-    ${kpiBox("Recuperação de baixados", brlMi(x.recup).replace("R$ ", ""), "", x0?.recup ? `${sgn(pct(x.recup, x0.recup))} contra o mesmo período do ano anterior` : "", x0?.recup ? cls(pct(x.recup, x0.recup)) : "flat", `${nf(x.p_recup, 1)}% da provisão bruta · conta 7192`)}
+    ${kpiBox("Recuperação de baixados", brlMi(x.recup).replace(/^(?:R|US)\$ /, ""), "", x0?.recup ? `${sgn(pct(x.recup, x0.recup))} contra o mesmo período do ano anterior` : "", x0?.recup ? cls(pct(x.recup, x0.recup)) : "flat", `${nf(x.p_recup, 1)}% da provisão bruta · conta 7192`)}
   </div>`;
-  const recM = ms.map((d, i) => ({ d, v: A.m[i]?.[14] })).filter(p => p.v != null).slice(-18);
+  const recM = ms.map((d, i) => ({ d, v: A.m[i]?.[14] == null ? null : fxv(A.m[i][14], d, "fluxo") })).filter(p => p.v != null).slice(-18);
   const recBars = (() => { const W = 640, H = 170, L = 52, R2 = 10, T = 16, B = 24, v = recM.map(p => p.v), tk = ticks(0, Math.max(1, ...v)), mx = tk[tk.length - 1];
     const Y = (z) => T + (H - T - B) * (1 - z / mx), bw = (W - L - R2) / recM.length;
-    let g = tk.map(t => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${brlMi(t).replace("R$ ", "")}</text>`).join("");
+    let g = tk.map(t => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${eixoMi(t)}</text>`).join("");
     recM.forEach((p, i) => { const x0_ = L + i * bw + bw * 0.18, w = bw * 0.64;
-      g += `<rect x="${x0_}" y="${Y(p.v)}" width="${w}" height="${Math.max(1, Y(0) - Y(p.v))}" fill="${cor(e.cor)}" rx="2"><title>${ym(p.d)}: ${brlMi(p.v)}</title></rect>`;
+      g += `<rect x="${x0_}" y="${Y(p.v)}" width="${w}" height="${Math.max(1, Y(0) - Y(p.v))}" fill="${cor(e.cor)}" rx="2"><title>${ym(p.d)}: ${brlMiN(p.v)}</title></rect>`;
       if (i % 3 === (recM.length - 1) % 3) g += `<text x="${x0_ + w / 2}" y="${H - 6}" text-anchor="middle">${ym(p.d)}</text>`; });
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Recuperação mensal">${g}</svg>`; })();
   return `<h3 class="sec-h">Crédito e custo do risco</h3>${kp}
@@ -1742,7 +1766,7 @@ function renderRes() {
     const cmp = (a, b, d = 1, inv = false) => a == null || b == null ? "" : `${sgn(a - b, d, " p.p.")} contra cooperativas`;
     const foot = `${PT} · Cosif ${(Date.now() - new Date(Q.meta.novo_desde + "T12:00:00")) / 864e5 <= 7 ? '<span class="badge-new">novo</span>' : ""}`;
     const kp = `<div class="kpis">
-      ${k(`Lucro ou sobras · ${esc(e.nome)}`, x.lucro >= 1000 || x.lucro <= -1000 ? nf(x.lucro / 1000, 2) : nf(x.lucro, 1), x.lucro >= 1000 || x.lucro <= -1000 ? " bi" : " mi", vS == null ? "" : `${arrow(vS)}${sgn(vS)} ${vTxt}`, foot, cls(vS))}
+      ${k(`Lucro ou sobras · ${esc(e.nome)}`, ...vU(x.lucro, undefined, undefined, Math.abs(fxv(x.lucro) ?? 0) >= 1000 ? 2 : 1), vS == null ? "" : `${arrow(vS)}${sgn(vS)} ${vTxt}`, foot, cls(vS))}
       ${k("ROE", nf(x.roe, 1), "%", cmp(x.roe, c0?.roe), `lucro / PL médio${qAnual()} · ` + foot, x.roe >= c0?.roe ? "up" : "down")}
       ${k("ROA", nf(x.roa, 2), "%", x.roa == null ? "" : `${sgn(x.roa - c0?.roa, 2, " p.p.")} contra cooperativas`, `lucro / ativo médio${qAnual()}`, x.roa >= c0?.roa ? "up" : "down")}
       ${k("Eficiência", nf(x.efic, 1), "%", cmp(x.efic, c0?.efic), "pessoal, adm. e depreciação / margem e serviços", x.efic <= c0?.efic ? "up" : "down")}
@@ -1754,20 +1778,20 @@ function renderRes() {
     const vsR = (a, b, d = 1) => a == null || b == null ? "" : `${sgn(a - b, d, " p.p.")} contra ${nE}`, mlh = (a, b, alto = true) => a == null || b == null ? "flat" : (alto ? a >= b : a <= b) ? "up" : "down";
     const vI = xi && xi0 && xi0.lucro > 0 ? pct(xi.lucro, xi0.lucro) : null;
     const fx = faixaInst({ i: qi, contra: e.nome, falta: INSTG && !qi ? "sem balancete Cosif na base de resultados" : INSTG && !xi ? `sem resultado de ${PT} nos balancetes` : "", kpis: xi ? `<div class="kpis">
-      ${k("Lucro ou sobras", Math.abs(xi.lucro) >= 1000 ? nf(xi.lucro / 1000, 2) : nf(xi.lucro, 1), Math.abs(xi.lucro) >= 1000 ? " bi" : " mi", vI == null ? "" : `${arrow(vI)}${sgn(vI)} contra o mesmo período do ano anterior`, `${esc(PT)} · Cosif`, cls(vI))}
+      ${k("Lucro ou sobras", ...vU(xi.lucro, undefined, undefined, Math.abs(fxv(xi.lucro) ?? 0) >= 1000 ? 2 : 1), vI == null ? "" : `${arrow(vI)}${sgn(vI)} contra o mesmo período do ano anterior`, `${esc(PT)} · Cosif`, cls(vI))}
       ${k("ROE", nf(xi.roe, 1), "%", vsR(xi.roe, x.roe), `lucro / PL médio${qAnual()}`, mlh(xi.roe, x.roe))}
       ${k("ROA", nf(xi.roa, 2), "%", vsR(xi.roa, x.roa, 2), `lucro / ativo médio${qAnual()}`, mlh(xi.roa, x.roa))}
       ${k("Eficiência", nf(xi.efic, 1), "%", vsR(xi.efic, x.efic), "pessoal, adm. e depreciação / margem e serviços", mlh(xi.efic, x.efic, false))}
       ${k("Captação / receita", nf(xi.d_capt, 1), "%", vsR(xi.d_capt, x.d_capt), "despesa de captação e repasses", mlh(xi.d_capt, x.d_capt, false))}
       ${k("Provisão / receita", nf(xi.d_prov, 1), "%", vsR(xi.d_prov, x.d_prov), "provisão líquida de reversões e recuperações", mlh(xi.d_prov, x.d_prov, false))}
     </div>` : "" });
-    const xv = xi || x, nV = xi ? qi.curto : e.nome, semV = xi ? qi.sem : sem, corV = xi ? cQ : cor(e.cor);
+    const xv = xi || x, nV = xi ? qi.curto : e.nome, semV = fxSem(xi ? qi.sem : sem), corV = xi ? cQ : cor(e.cor);
     const rowsC = CMP.filter(id => qR12(id)).concat(CMP.includes(qs.esc) ? [] : [qs.esc]).map(id => ({ name: qEsc(id).nome, v: qR12(id), sel: id === qs.esc })).concat(xi ? [{ name: qi.curto, v: xi, sel: true }] : []);
     const sb = (() => { const W = 640, H = 200, L = 52, R2 = 10, T = 18, B = 26, v = semV.map(s => s.lucro), tk = ticks(Math.min(0, ...v), Math.max(0, ...v)), mn = tk[0], mx = tk[tk.length - 1];
       const Y = (z) => T + (H - T - B) * (1 - (z - mn) / (mx - mn || 1)), bw = (W - L - R2) / semV.length;
-      let g = tk.map(t => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${brlMi(t).replace("R$ ", "")}</text>`).join("");
+      let g = tk.map(t => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${eixoMi(t)}</text>`).join("");
       semV.forEach((s, i) => { const x0 = L + i * bw + bw * 0.25, w = bw * 0.5, y0 = Y(Math.max(0, s.lucro)), y1 = Y(Math.min(0, s.lucro));
-        g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${s.lucro >= 0 ? corV : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMi(s.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${s.s.replace("S", "º sem/")}</text>`; });
+        g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${s.lucro >= 0 ? corV : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMiN(s.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${s.s.replace("S", "º sem/")}</text>`; });
       return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lucro por semestre">${g}</svg>`; })();
     const ms12 = qMeses(), roeI = qi?.m ? ms12.map((d, j) => j < 11 ? null : { d, v: qCalc(qi.m, ms12.slice(j - 11, j + 1).map((_, z) => j - 11 + z))?.roe }).filter(p => p && p.v != null) : [];
     const roeL = (roeI.length ? [{ name: qi.curto, pts: roeI, c: cQ, w: 3 }] : []).concat([{ name: e.nome, pts: A.r12.map(z => ({ d: z.d, v: z.roe })), c: cor(e.cor), w: roeI.length ? 2.2 : 3, dash: roeI.length ? tracoSe(cQ, cor(e.cor)) : undefined }, { name: "Cooperativas", pts: Q.agg.coop.r12.map(z => ({ d: z.d, v: z.roe })), c: css("--grafite-2"), w: 1.6 }, { name: "Bancos", pts: Q.agg.bancos.r12.map(z => ({ d: z.d, v: z.roe })), c: css("--faint"), w: 1.6, dash: "4 3" }]);
@@ -1778,7 +1802,7 @@ function renderRes() {
     $("#view").innerHTML = `<div><div class="eyebrow">${esc(PT)} · ${A.n} instituições no escopo</div><h2>Resultados · ${esc(xi ? qi.curto : e.nome)}</h2>
       <p class="lede">Lucro ou sobras, rentabilidade, eficiência, de onde vem a receita e para onde ela vai, no período escolhido: ${esc(PT)}. Base mensal dos balancetes. No acumulado do exercício e no mensal, ROE e ROA aparecem anualizados.</p></div>
       ${fx}${xi ? `<div class="eyebrow inst-sec">Análise completa · ${esc(qi.curto)} · ${esc(PT)}</div>` : kp}
-      <div class="grid2">${block(`Da receita ao resultado · ${esc(nV)}`, `% da receita total · ${esc(PT)}`, waterfall(xv), `Receita total = crédito + tesouraria líquida + serviços e tarifas + outras receitas (R$ ${brlMi(xv.rec).replace("R$ ", "")}). ${link}`)}
+      <div class="grid2">${block(`Da receita ao resultado · ${esc(nV)}`, `% da receita total · ${esc(PT)}`, waterfall(xv), `Receita total = crédito + tesouraria líquida + serviços e tarifas + outras receitas (${brlMi(xv.rec)}). ${link}`)}
         ${block("Lucro ou sobras por semestre", esc(nV), sb + tsChart(roeL, { unit: "%", fmt: v => nf(v, 1), h: 170, label: "ROE 12 meses" }), `ROE em 12 meses (linhas): lucro dos últimos 12 meses sobre o PL médio. Juros ao capital das cooperativas somados de volta ao resultado, como no IF.data. ${link}`)}</div>
       <div class="grid2">${block("De onde vem a receita", `% da receita total · ${esc(PT)}`, stack100(rowsC, REC, { label: "Composição da receita" }), `Tesouraria inclui, nas cooperativas, a remuneração da centralização financeira (ingressos de depósitos intercooperativos). ${link}`)}
         ${block("Para onde vai a receita", `% da receita total · ${esc(PT)}`, stack100(rowsC, DESP, { label: "Despesas e resultado" }), `Provisão líquida de reversões e recuperações de créditos baixados. ${link}`)}</div>
@@ -1897,11 +1921,13 @@ function hSerie(o, k) {                  // série do indicador, alinhada com H.
   });
 }
 const hFmt = (u, v, k) => v == null || !isFinite(v) ? "—" : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
-  : Math.abs(v) >= 1e6 ? `R$ ${nf(v / 1e6, 2)} tri` : Math.abs(v) >= 1000 ? `R$ ${nf(v / 1000, 2)} bi` : `R$ ${nf(v, 1)} mi`;
+  : Math.abs(v) >= 1e6 ? `${MOE()} ${nf(v / 1e6, 2)} ${UN.tri()}` : Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`;   // valor já convertido
 const hCurto = (u, v, k) => v == null || !isFinite(v) ? "" : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
-  : Math.abs(v) >= 1e6 ? nf(v / 1e6, 2) + " tri" : Math.abs(v) >= 1000 ? nf(v / 1000, Math.abs(v) >= 1e5 ? 0 : Math.abs(v) >= 1e4 ? 1 : 2) + " bi" : nf(v, Math.abs(v) >= 100 ? 0 : 1) + " mi";
+  : Math.abs(v) >= 1e6 ? nf(v / 1e6, 2) + " " + UN.tri() : Math.abs(v) >= 1000 ? nf(v / 1000, Math.abs(v) >= 1e5 ? 0 : Math.abs(v) >= 1e4 ? 1 : 2) + " " + UN.bi() : nf(v, Math.abs(v) >= 100 ? 0 : 1) + " " + UN.mi();
 function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
   const Dt = H.meta.datas, last = Dt.length - 1, v = sI[last], qb = H.meta.quebra_carteira || "2025-01";
+  // em dólar: saldos pela PTAX do fim do semestre; lucro de 12 meses pela média dos 12 meses; variações seguem em reais
+  const fl = u === "res" || k === "luc", cv = (x, j) => u !== "val" && u !== "res" ? x : fxv(x, fl ? janelaM(Dt[j], 12) : Dt[j], fl ? "fluxo" : "saldo"), sC = sI.map((x, j) => x == null ? null : cv(x, j));
   const quebra = ["cart", "credcapt"].includes(k), mesmaBase = (a, b) => !quebra || (Dt[a] >= qb) === (Dt[b] >= qb);
   const vari = (anos) => { const j = last - anos * 2; if (j < 0 || sI[j] == null || v == null || !mesmaBase(j, last)) return null;
     if (u === "pct" || u === "num") return { d: v - sI[j], t: u };
@@ -1909,28 +1935,28 @@ function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
     return u === "res" ? { d: v - sI[j], t: "R$" } : null; };          // resultado com prejuízo num dos lados: diferença em reais
   const cagr = u === "val" ? (() => { const j = last - 10; return j >= 0 && sI[j] > 0 && v > 0 && mesmaBase(j, last) ? (Math.pow(v / sI[j], 1 / 5) - 1) * 100 : null; })() : null;
   const fv = (x) => x == null ? (quebra ? "<span title=\"o conceito de carteira mudou em jan/25\">—</span>" : "—") : x.t === "pct" ? sgn(x.d, k === "roa" ? 2 : 1, " p.p.") : x.t === "num" ? sgn(x.d, 0, "")
-    : x.t === "R$" ? `${x.d > 0 ? "+" : "−"}R$ ${hCurto("val", Math.abs(x.d))}` : sgn(x.d, 0);
+    : x.t === "R$" ? `${x.d > 0 ? "+" : "−"}R$ ${Math.abs(x.d) >= 1000 ? nf(Math.abs(x.d) / 1000, 1) + " " + UN.bi() : nf(Math.abs(x.d), 0) + " " + UN.mi()}` : sgn(x.d, 0);
   const corV = (x) => x == null || melhor === "neutro" ? "flat" : cls(x.d);
   // mini gráfico: dezembro de cada ano e o último semestre
-  const idx = Dt.map((d, j) => j).filter(j => (Dt[j].endsWith("-12") && Dt[j] >= "2021-12" && j < last) || j === last).filter(j => sI[j] != null);
+  const idx = Dt.map((d, j) => j).filter(j => (Dt[j].endsWith("-12") && Dt[j] >= "2021-12" && j < last) || j === last).filter(j => sC[j] != null);
   let svg = `<p class="empty" style="margin:8px 0">Sem série.</p>`;
   if (idx.length >= 2) {
-    const W = 320, Hh = 92, L = 14, R = 14, T = 20, B = 18, vs = idx.map(j => sI[j]), mn = Math.min(...vs), mx = Math.max(...vs), pad = (mx - mn) * 0.12 || Math.abs(mx) * 0.1 || 1;
+    const W = 320, Hh = 92, L = 14, R = 14, T = 20, B = 18, vs = idx.map(j => sC[j]), mn = Math.min(...vs), mx = Math.max(...vs), pad = (mx - mn) * 0.12 || Math.abs(mx) * 0.1 || 1;
     const X = (n) => L + (W - L - R) * n / (idx.length - 1), Y = (y) => T + (Hh - T - B) * (1 - (y - (mn - pad)) / ((mx + pad) - (mn - pad)));
     let g = mn < 0 && mx > 0 ? `<line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="grid"/>` : "";
     idx.forEach((j, n) => { if (!n) return; const a = idx[n - 1], tr = !mesmaBase(a, j);
-      g += `<line x1="${X(n - 1).toFixed(1)}" y1="${Y(sI[a]).toFixed(1)}" x2="${X(n).toFixed(1)}" y2="${Y(sI[j]).toFixed(1)}" stroke="${c}" stroke-width="2.2"${tr ? ' stroke-dasharray="3 3"' : ""} stroke-linecap="round"/>`; });
-    idx.forEach((j, n) => { const x = X(n), y = Y(sI[j]), ult = j === last, neg = sI[j] < 0;
-      g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${ult ? 3.6 : 2.6}" fill="${neg ? "var(--down)" : c}" stroke="var(--bg)" stroke-width="1.5"><title>${Dt[j] === Dt[last] ? ym(Dt[j]) : Dt[j].slice(0, 4)}: ${hFmt(u, sI[j], k)}</title></circle>
-        <text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="${n === 0 ? "start" : ult ? "end" : "middle"}" class="${ult ? "lbl-strong" : ""}" style="font-size:10.5px${neg ? ";fill:var(--down)" : ""}">${hCurto(u, sI[j], k)}</text>
+      g += `<line x1="${X(n - 1).toFixed(1)}" y1="${Y(sC[a]).toFixed(1)}" x2="${X(n).toFixed(1)}" y2="${Y(sC[j]).toFixed(1)}" stroke="${c}" stroke-width="2.2"${tr ? ' stroke-dasharray="3 3"' : ""} stroke-linecap="round"/>`; });
+    idx.forEach((j, n) => { const x = X(n), y = Y(sC[j]), ult = j === last, neg = sC[j] < 0;
+      g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${ult ? 3.6 : 2.6}" fill="${neg ? "var(--down)" : c}" stroke="var(--bg)" stroke-width="1.5"><title>${Dt[j] === Dt[last] ? ym(Dt[j]) : Dt[j].slice(0, 4)}: ${hFmt(u, sC[j], k)}</title></circle>
+        <text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="${n === 0 ? "start" : ult ? "end" : "middle"}" class="${ult ? "lbl-strong" : ""}" style="font-size:10.5px${neg ? ";fill:var(--down)" : ""}">${hCurto(u, sC[j], k)}</text>
         <text x="${x.toFixed(1)}" y="${Hh - 4}" text-anchor="${n === 0 ? "start" : ult ? "end" : "middle"}" style="font-size:10px">${ult ? ym(Dt[j]) : Dt[j].slice(0, 4)}</text>`; });
     svg = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(nome)} por ano">${g}</svg>`;
   }
   const refH = refs.map(r => { const x = r.s[last]; if (u === "val" || u === "res" || u === "num") { const j = last - 2, y = r.s[j];
       const d = x != null && y != null ? (u === "num" ? x - y : y > 0 && x > 0 ? (x / y - 1) * 100 : null) : null; return `${esc(r.nome)} <b>${d == null ? "—" : u === "num" ? sgn(d, 0, "") : sgn(d, 0)}</b>`; }
-    return `${esc(r.nome)} <b>${hFmt(u, x, k)}</b>`; }).join("<br>");
+    return `${esc(r.nome)} <b>${hFmt(u, cv(x, last), k)}</b>`; }).join("<br>");
   return `<div class="acard"><div class="acard-h"><div><div class="lbl">${esc(nome)}</div><div class="src">ref. ${ym(Dt[last])}${melhor === "alto" ? " · quanto maior, melhor" : ""}</div></div>${refH ? `<div class="acard-r">${u === "pct" ? "" : "em 1 ano<br>"}${refH}</div>` : ""}</div>
-    <div class="val"${v < 0 ? ' style="color:var(--down)"' : ""}>${hFmt(u, v, k)}</div>${cagr != null ? `<div class="chg ${cls(cagr)}">${arrow(cagr)}${sgn(cagr, 1, "% ao ano")} · média de 5 anos</div>` : `<div class="chg flat">&nbsp;</div>`}
+    <div class="val"${v < 0 ? ' style="color:var(--down)"' : ""}>${hFmt(u, sC[last], k)}</div>${cagr != null ? `<div class="chg ${cls(cagr)}">${arrow(cagr)}${sgn(cagr, 1, "% ao ano")} · média de 5 anos</div>` : `<div class="chg flat">&nbsp;</div>`}
     ${svg}<div class="acard-f">${[1, 3, 5].map(a => { const x = vari(a); return `<span><small>em ${a} ${a === 1 ? "ano" : "anos"}</small><b class="${corV(x)}">${fv(x)}</b></span>`; }).join("")}</div></div>`;
 }
 function blocoAnual(i, peer, peerNome, cI) {
@@ -1981,8 +2007,8 @@ function renderFicha() {
     const kp = `<div class="kpis">
       ${(() => { const cI = precisa(["carteira"]) ? C.inst.find(x => x.id === i.id) : null, dt = cI ? ym(C.meta.refs.cosif) : ym(t);
         const op = cI ? cI.tot : s.cart, am = cI ? cI.amp : s.amp, g1 = cI ? cI.cresc : s.cresc, g2 = cI ? cI.cresc_amp : s.cresc_amp;
-        return kpiBox("Operações de crédito · líquido", bi2(op), "", `${dt}${g1 == null ? "" : ` · ${arrow(g1)}${sgn(g1)} em 12 meses`}`, cls(g1), `balancete, conta 1600`, linBru(s, "cart", t, op, cI ? C.meta.refs.cosif : t))
-          + kpiBox("Carteira ampliada · líquida", bi2(am), "", `${dt}${g2 == null ? "" : ` · ${arrow(g2)}${sgn(g2)} em 12 meses`}`, cls(g2), `balancete, contas 1600 + 1810`, linBru(s, "amp", t, am, cI ? C.meta.refs.cosif : t)); })()}
+        return kpiBox("Operações de crédito · líquido", bi2(op, cI ? C.meta.refs.cosif : t), "", `${dt}${g1 == null ? "" : ` · ${arrow(g1)}${sgn(g1)} em 12 meses`}`, cls(g1), `balancete, conta 1600`, linBru(s, "cart", t, op, cI ? C.meta.refs.cosif : t))
+          + kpiBox("Carteira ampliada · líquida", bi2(am, cI ? C.meta.refs.cosif : t), "", `${dt}${g2 == null ? "" : ` · ${arrow(g2)}${sgn(g2)} em 12 meses`}`, cls(g2), `balancete, contas 1600 + 1810`, linBru(s, "amp", t, am, cI ? C.meta.refs.cosif : t)); })()}
       ${kv("Inadimplência > 90 dias", "inad")}
       ${kv("Ativos problemáticos (estágio 3)", "ap")}
       ${kv("Provisão sobre a carteira", "prov")}
@@ -2010,14 +2036,14 @@ function renderFicha() {
     let resB = "";
     if (r12) {
       const qg = qR12(peer), PT = qPerTxt();
-      const sem = res.sem;
+      const sem = fxSem(res.sem);
       const sb = (() => { const W = 640, H = 170, L = 52, R2 = 10, T = 18, B = 24, v = sem.map(x => x.lucro), tk = ticks(Math.min(0, ...v), Math.max(0, ...v)), mn = tk[0], mx = tk[tk.length - 1];
         const Y = (z) => T + (H - T - B) * (1 - (z - mn) / (mx - mn || 1)), bw = (W - L - R2) / sem.length;
-        let g = tk.map(tt => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(tt)}" y2="${Y(tt)}"/><text x="${L - 6}" y="${Y(tt) + 4}" text-anchor="end">${brlMi(tt).replace("R$ ", "")}</text>`).join("");
+        let g = tk.map(tt => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(tt)}" y2="${Y(tt)}"/><text x="${L - 6}" y="${Y(tt) + 4}" text-anchor="end">${eixoMi(tt)}</text>`).join("");
         sem.forEach((x, k) => { const x0 = L + k * bw + bw * 0.28, w = bw * 0.44, y0 = Y(Math.max(0, x.lucro)), y1 = Y(Math.min(0, x.lucro));
-          g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${x.lucro >= 0 ? cI : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMi(x.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${x.s.replace("S", "º sem/")}</text>`; });
+          g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${x.lucro >= 0 ? cI : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMiN(x.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${x.s.replace("S", "º sem/")}</text>`; });
         return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lucro por semestre">${g}</svg>`; })();
-      resB = `${qPerCtrl()}${tabelaDRE(r12, res.m ? qCalc(res.m, qJanela(-12)) : null, qg, i.curto, peerNome)}<div class="grid2">${block(`Da receita ao resultado`, `% da receita total · ${esc(PT)} · lucro ${brlMi(r12.lucro)}`, waterfall(r12), `Receita total de ${brlMi(r12.rec)} no período. Balancetes Cosif.`)}
+      resB = `${qPerCtrl()}${tabelaDRE(r12, res.m ? qCalc(res.m, qJanela(-12)) : null, qg, i.curto, peerNome)}<div class="grid2">${block(`Da receita ao resultado`, `% da receita total · ${esc(PT)} · lucro ${brlMi(r12.lucro, qMesesPer(), "fluxo")}`, waterfall(r12), `Receita total de ${brlMi(r12.rec)} no período. Balancetes Cosif.`)}
         ${block("Receita e despesa contra o grupo", `% da receita total · ${esc(peerNome)} = agregado`, stack100([{ name: i.curto, v: r12, sel: true }].concat(qg ? [{ name: peerNome, v: qg }] : []), REC, { label: "Receita" }) + stack100([{ name: i.curto, v: r12, sel: true }].concat(qg ? [{ name: peerNome, v: qg }] : []), DESP, { label: "Despesa" }) + `<h3 style="margin-top:8px">Lucro ou sobras por semestre</h3>` + sb,
           `ROE (${esc(PT)}${qAnual()}) sobre o PL médio ${nf(r12.roe, 1)}% (grupo ${nf(qg?.roe, 1)}%); difere do ROE do semestre anualizado do IF.data, no topo, porque cobre outro período · ROA ${nf(r12.roa, 2)}% · eficiência ${nf(r12.efic, 1)}% (grupo ${nf(qg?.efic, 1)}%). Balancetes Cosif.`)}</div>`;
     }
@@ -2078,11 +2104,12 @@ function filtrosGrupo(g, peer) {
 }
 document.addEventListener("change", (ev) => { if (ev.target.id === "fgpeer") { fsel.gpeer = ev.target.value; try { localStorage.setItem("ficha", JSON.stringify(fsel)); } catch (e) {} render(); } });
 function barSem(sem, c) {
+  sem = fxSem(sem);
   const W = 640, H = 170, L = 60, R2 = 10, T = 18, B = 24, v = sem.map(x => x.lucro), tk = ticks(Math.min(0, ...v), Math.max(0, ...v)), mn = tk[0], mx = tk[tk.length - 1];
   const Y = (z) => T + (H - T - B) * (1 - (z - mn) / (mx - mn || 1)), bw = (W - L - R2) / sem.length;
-  let g = tk.map(tt => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(tt)}" y2="${Y(tt)}"/><text x="${L - 6}" y="${Y(tt) + 4}" text-anchor="end">${brlMi(tt).replace("R$ ", "")}</text>`).join("");
+  let g = tk.map(tt => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(tt)}" y2="${Y(tt)}"/><text x="${L - 6}" y="${Y(tt) + 4}" text-anchor="end">${eixoMi(tt)}</text>`).join("");
   sem.forEach((x, k) => { const x0 = L + k * bw + bw * 0.28, w = bw * 0.44, y0 = Y(Math.max(0, x.lucro)), y1 = Y(Math.min(0, x.lucro));
-    g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${x.lucro >= 0 ? c : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMi(x.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${x.s.replace("S", "º sem/")}</text>`; });
+    g += `<rect x="${x0}" y="${y0}" width="${w}" height="${Math.max(1, y1 - y0)}" fill="${x.lucro >= 0 ? c : "var(--down)"}" rx="3"/><text x="${x0 + w / 2}" y="${y0 - 5}" text-anchor="middle" class="lbl-strong">${brlMiN(x.lucro)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${x.s.replace("S", "º sem/")}</text>`; });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lucro por semestre">${g}</svg>`;
 }
 function renderFichaGrupo() {
@@ -2130,8 +2157,8 @@ function renderFichaGrupo() {
       const L_ = lastP(cs_), L12 = at12(cs_, L_.d), Lp = cp_ ? lastP(cp_) : null;
       const cr = L12 ? pct(L_.tot, L12.tot) : null, crR = L12 ? pct(L_.rur, L12.rur) : null;
       cartB = `<div class="grid2">${block("Carteira por produto", `% do saldo · ${ym(L_.d)} · Cosif`, `<div class="pair">
-          <div><span class="eyebrow">Saldo total</span><span class="big">${biCart(L_.tot)}</span><span class="${cls(cr)}">${cr == null ? "" : sgn(cr) + " em 12 meses"}</span></div>
-          <div><span class="eyebrow">Crédito rural</span><span class="big">${biCart(L_.rur)}</span><span class="${cls(crR)}">${crR == null ? "" : sgn(crR) + " em 12 meses"}</span></div></div>`
+          <div><span class="eyebrow">Saldo total</span><span class="big">${biCart(L_.tot, L_.d)}</span><span class="${cls(cr)}">${cr == null ? "" : sgn(cr) + " em 12 meses"}</span></div>
+          <div><span class="eyebrow">Crédito rural</span><span class="big">${biCart(L_.rur, L_.d)}</span><span class="${cls(crR)}">${crR == null ? "" : sgn(crR) + " em 12 meses"}</span></div></div>`
           + stack100([{ name: gn, v: L_, sel: true }].concat(Lp ? [{ name: pn, v: Lp }] : []), G_PARTS, { label: "Carteira por produto" })
           + tsChart([{ name: gn, pts: cs_.map(x => ({ d: x.d, v: x.p_rur })), c: cG, w: 3 }].concat(cp_ ? [{ name: pn, pts: cp_.map(x => ({ d: x.d, v: x.p_rur })), c: css("--grafite-2"), w: 1.6, dash: "4 3" }] : []), { unit: "%", fmt: v => nf(v, 1), h: 170, label: "Participação do rural" }),
           `Saldo das operações de crédito no balancete (contas 1610 a 1640). O saldo do Cosif difere da carteira classificada do IF.data. Gráfico: participação do rural na carteira, mensal. <a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif</a>.`)}
@@ -2145,7 +2172,7 @@ function renderFichaGrupo() {
     if (qa) {
       const r12 = qR12(g), rb = qb ? qR12(peer) : null, PT = qPerTxt();
       if (!r12) resB = block("Resultados", "Cosif", `<p class="empty">Sem atualização: não há resultado de ${esc(PT)} para ${esc(gn)}.</p>`); else
-      resB = `${qPerCtrl()}${tabelaDRE(r12, qa.m ? qCalc(qa.m, qJanela(-12)) : null, rb, gn, pn)}<div class="grid2">${block("Da receita ao resultado", `% da receita total · ${esc(PT)} · lucro ${brlMi(r12.lucro)}`, waterfall(r12), `Receita total de ${brlMi(r12.rec)} no período, somada entre as ${qa.n} instituições. Balancetes Cosif.`)}
+      resB = `${qPerCtrl()}${tabelaDRE(r12, qa.m ? qCalc(qa.m, qJanela(-12)) : null, rb, gn, pn)}<div class="grid2">${block("Da receita ao resultado", `% da receita total · ${esc(PT)} · lucro ${brlMi(r12.lucro, qMesesPer(), "fluxo")}`, waterfall(r12), `Receita total de ${brlMi(r12.rec)} no período, somada entre as ${qa.n} instituições. Balancetes Cosif.`)}
         ${block("Receita e despesa contra a comparação", `% da receita total · ${esc(PT)}`, stack100([{ name: gn, v: r12, sel: true }].concat(rb ? [{ name: pn, v: rb }] : []), REC, { label: "Receita" }) + stack100([{ name: gn, v: r12, sel: true }].concat(rb ? [{ name: pn, v: rb }] : []), DESP, { label: "Despesa" }) + `<h3 style="margin-top:8px">Lucro ou sobras por semestre</h3>` + barSem(qa.sem, cG),
           `ROE (${esc(PT)}${qAnual()}) sobre o PL médio ${nf(r12.roe, 1)}% (${esc(pn)} ${nf(rb?.roe, 1)}%) · ROA ${nf(r12.roa, 2)}% · eficiência ${nf(r12.efic, 1)}% (${esc(pn)} ${nf(rb?.efic, 1)}%). Balancetes Cosif.`)}</div>`;
     } else resB = block("Resultados", "Cosif", `<p class="empty">Sem atualização: o agregado de resultados dos balancetes não é calculado para ${esc(gn)}.</p>`);
@@ -2229,20 +2256,21 @@ function precisa(lista) {          // garante que as bases estejam carregadas; d
 const esperando = (txt) => { $("#filters").innerHTML = ""; $("#view").innerHTML = `<p class="empty">${txt}</p>`; };
 const isNovo = (d) => d && (Date.now() - new Date(d + "T12:00:00")) / 864e5 <= 7;
 const tagNovo = (d) => isNovo(d) ? ' <span class="badge-new">novo</span>' : "";
-const triBi = (v) => v == null ? "—" : v >= 1e6 ? `R$ ${nf(v / 1e6, 2)} tri` : `R$ ${nf(v / 1e3, 1)} bi`;   // SGS em R$ milhões
-const biCart = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 1)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
+const triBi = (v, d, tipo) => { if (v == null) return "—"; v = fxv(v, d, tipo); if (v == null) return t("sem câmbio"); return v >= 1e6 ? `${MOE()} ${nf(v / 1e6, 2)} ${UN.tri()}` : `${MOE()} ${nf(v / 1e3, 1)} ${UN.bi()}`; };   // SGS em R$ milhões
+const biCart = (v, d, tipo) => { if (v == null) return "—"; v = fxv(v, d, tipo); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 1)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
 const lastP = (a) => a && a.length ? a[a.length - 1] : null;
 const at12 = (a, d) => a ? a.find(x => x.d === backM(d, 12)) : null;
 const kpiBox = (lbl, val, unit, chg, cl, foot, bru = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}<small>${unit}</small></div><div class="chg ${cl}">${chg}</div>${bru ? `<div class="bru">${bru}</div>` : ""}<div class="src">${foot}</div></div>`;
 // valor bruto (antes da perda esperada), do IF.data relatório 2, no último trimestre publicado: o balancete mensal das cooperativas não traz a perda esperada
 // mostra a conta fechada na mesma data (líquido + perda esperada = bruto), com duas casas, para não parecer que o bruto ignora a perda esperada
-const bi2 = (v) => { if (v == null) return "—"; v = fxv(v); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 2)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
+const bi2 = (v, d, tipo) => { if (v == null) return "—"; v = fxv(v, d, tipo); if (v == null) return t("sem câmbio"); return v >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.tri()}` : v >= 1 ? `${MOE()} ${nf(v, 2)} ${UN.bi()}` : `${MOE()} ${nf(v * 1000, 0)} ${UN.mi()}`; };
 // quadro líquido / perda esperada / bruto por data: o último trimestre do IF.data ao lado do mês mais recente do balancete,
 // que só tem o líquido (o balancete público das cooperativas não traz a perda esperada)
 const linBru = (o, k, t, liq = null, dl = null, rot = "") => { const v = o?.[k + "_bru"], pe = o?.[k + "_pe"]; if (v == null || pe == null) return "";
-  const two = dl && dl !== t && liq != null, mi = v < 1, n = (x) => mi ? nf(x * 1000, 1) : nf(x, 2), sd = `<td class="num sd">—</td>`;
-  return `<table class="mini"><thead><tr><th>${rot ? rot + ", " : ""}R$ ${mi ? "mi" : "bi"}</th><th class="num">${ym(t)}</th>${two ? `<th class="num">${ym(dl)}</th>` : ""}</tr></thead><tbody>
-    <tr><td>Líquido</td><td class="num">${n(v - pe)}</td>${two ? `<td class="num"><b>${n(liq)}</b></td>` : ""}</tr>
+  // em dólar, cada coluna pela PTAX de fim do seu mês
+  const two = dl && dl !== t && liq != null, mi = (fxv(v, t) ?? v) < 1, nd = (x, d) => { x = fxv(x, d, "saldo"); return x == null ? "—" : mi ? nf(x * 1000, 1) : nf(x, 2); }, n = (x) => nd(x, t), sd = `<td class="num sd">—</td>`;
+  return `<table class="mini"><thead><tr><th>${rot ? rot + ", " : ""}${MOE()} ${mi ? UN.mi() : UN.bi()}</th><th class="num">${ym(t)}</th>${two ? `<th class="num">${ym(dl)}</th>` : ""}</tr></thead><tbody>
+    <tr><td>Líquido</td><td class="num">${n(v - pe)}</td>${two ? `<td class="num"><b>${nd(liq, dl)}</b></td>` : ""}</tr>
     <tr><td>+ Perda esperada</td><td class="num">${n(pe)}</td>${two ? sd : ""}</tr>
     <tr class="tot"><td>= Bruto</td><td class="num"><b>${n(v)}</b></td>${two ? sd : ""}</tr></tbody></table>`
     + `<div class="mini-n">${two ? `Perda esperada e bruto: só no IF.data, trimestral; ${ym(dl)} ainda não publicado.` : `IF.data, relatório 2.`}</div>`; };
@@ -2311,7 +2339,7 @@ function renderCarteira() {
       ${kpiBox("Rural na carteira", nf(l.p_rur, 1), "%", `carteira rural ${biCart(l.rur)}`, "flat", `${ref(nf(ls.p_rur, 1) + "%")}${ym(l.d)} · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(gr).replace("%", ""), "%", `saldo ${biCart(l.rur)}`, cls(gr), `${ref(sgn(grs))}${ym(l.d)} · Cosif`)}
       ${kpiBox("Empréstimos e financiamentos", nf(l.p_emp + l.p_fin, 1), "%", `empréstimos ${nf(l.p_emp, 0)}% · financiamentos ${nf(l.p_fin, 0)}%`, "flat", `${ref(nf(ls.p_emp + ls.p_fin, 1) + "%")}${ym(l.d)} · Cosif`)}
-      ${kpiBox(`Safra ${safraLbl(D.meta.safra_atual)} contratada`, sf ? brl(sf.a, 1).replace("R$ ", "") : "sem dado", "", sf ? `${arrow(sf.v)}${sgn(sf.v)} contra o mesmo ponto` : "recorte fora do SICOR", sf ? cls(sf.v) : "flat", `${sf && !sfn ? `SFN: ${sgn(sfS?.v)} · ` : ""}até ${dmy(D.meta.ref)} · SICOR${tagNovo(D.meta.novo_desde)}`)}
+      ${kpiBox(`Safra ${safraLbl(D.meta.safra_atual)} contratada`, sf ? brl(sf.a, 1).replace(/^(?:R|US)\$ /, "") : "sem dado", "", sf ? `${arrow(sf.v)}${sgn(sf.v)} contra o mesmo ponto` : "recorte fora do SICOR", sf ? cls(sf.v) : "flat", `${sf && !sfn ? `SFN: ${sgn(sfS?.v)} · ` : ""}até ${dmy(D.meta.ref)} · SICOR${tagNovo(D.meta.novo_desde)}`)}
     </div>`;
     // instituição escolhida no filtro (opcional): carteira e composição dos balancetes, safra do SICOR
     const cI = ci ? corDe(ci) : null, membro = ci && cs.esc !== "sfn" && ci.escopos.includes(cs.esc), sfI = ci ? safraDe(INSTG) : null, nE = esc(e0.nome);
@@ -2324,7 +2352,7 @@ function renderCarteira() {
       ${kpiBox("Rural na carteira", nf(ci.p_rur, 1), "%", `carteira rural ${biCart(ci.rur)}`, "flat", `${nE}: ${nf(lR.p_rur, 1)}% · Cosif`)}
       ${kpiBox("Carteira rural · 12 meses", sgn(ci.cresc_rur).replace("%", ""), ci.cresc_rur == null ? "" : "%", "", cls(ci.cresc_rur), `${nE}: ${sgn(grR)} · Cosif`)}
       ${kpiBox("Empréstimos e financiamentos", nf(ci.p_emp + ci.p_fin, 1), "%", `empréstimos ${nf(ci.p_emp, 0)}% · financiamentos ${nf(ci.p_fin, 0)}%`, "flat", `${nE}: ${nf(lR.p_emp + lR.p_fin, 1)}% · Cosif`)}
-      ${kpiBox(`Safra ${safraLbl(D.meta.safra_atual)} contratada`, sfI ? brl(sfI.a, 1).replace("R$ ", "") : "sem dado", "", sfI && sfI.v != null ? `${arrow(sfI.v)}${sgn(sfI.v)} contra o mesmo ponto` : sfI ? "" : "sem operação no SICOR", sfI ? cls(sfI.v) : "flat", `${sfR ? `${nE}: ${sgn(sfR.v)} · ` : ""}até ${dmy(D.meta.ref)} · SICOR`)}
+      ${kpiBox(`Safra ${safraLbl(D.meta.safra_atual)} contratada`, sfI ? brl(sfI.a, 1).replace(/^(?:R|US)\$ /, "") : "sem dado", "", sfI && sfI.v != null ? `${arrow(sfI.v)}${sgn(sfI.v)} contra o mesmo ponto` : sfI ? "" : "sem operação no SICOR", sfI ? cls(sfI.v) : "flat", `${sfR ? `${nE}: ${sgn(sfR.v)} · ` : ""}até ${dmy(D.meta.ref)} · SICOR`)}
     </div>` : "" });
     const pai = paiDe(cs.esc), idsL = ["sfn", pai, cs.esc].filter((v, i, a) => v && a.indexOf(v) === i);
     const evL = idsL.map(id => { const x = C.escopos.find(z => z.id === id); return { name: x.nome, pts: indexa(co[id]), c: cor(x.cor), w: !ehI && id === cs.esc ? 3 : 1.6 }; })
@@ -2340,11 +2368,11 @@ function renderCarteira() {
     // blocos só da instituição: saldo mensal, participação no SFN e composição ao longo do tempo
     let blI = "";
     if (ehI) {
-      const mi = l.tot < 1, k = mi ? 1000 : 1, u = mi ? " mi" : " bi";
+      const mi = (fxv(l.tot, l.d) ?? l.tot) < 1, k = mi ? 1000 : 1, u = " " + (mi ? UN.mi() : UN.bi());
       const sal = [{ name: "Operações de crédito", pts: I.filter(x => x.tot > 0).map(x => ({ d: x.d, v: x.tot * k })), c: cI, w: 3 }]
         .concat(I.some(x => x.amp > 0) ? [{ name: "Carteira ampliada", pts: I.filter(x => x.amp > 0).map(x => ({ d: x.d, v: x.amp * k })), c: cor("#8A9097"), w: 1.8 }] : []);
       const shI = I.map(p => { const q = S.find(x => x.d === p.d); return q && q.tot > 0 && p.tot > 0 ? { d: p.d, v: p.tot / q.tot * 100 } : null; }).filter(Boolean);
-      blI = `<div class="grid3">${block(`Saldo da carteira · ${esc(ci.curto)}`, "Líquido da perda esperada · mensal", tsChart(sal, { fmt: v => nf(v, mi ? 0 : 2), unit: u, label: "Saldo mensal da carteira da instituição" }), `R$ ${mi ? "milhões" : "bilhões"}. Contas 1600 e 1600 + 1810 do balancete da instituição. ${lC}`)}
+      blI = `<div class="grid3">${block(`Saldo da carteira · ${esc(ci.curto)}`, "Líquido da perda esperada · mensal", tsChart(fxSer(sal), { fmt: v => nf(v, mi ? 0 : 2), unit: u, label: "Saldo mensal da carteira da instituição" }), `${rotBi(mi)}${USD() ? " (PTAX de fim de cada mês)" : ""}. Contas 1600 e 1600 + 1810 do balancete da instituição. ${lC}`)}
         ${block(`Participação no SFN · ${esc(ci.curto)}`, "% da carteira do SFN (conta 1600) · mensal", tsChart([{ name: ci.curto, pts: shI, c: cI, w: 3 }], { unit: "%", fmt: v => nf(v, v < 1 ? 3 : 2), label: "Participação da instituição no SFN", dots: false }), `Saldo da conta 1600 da instituição sobre o do SFN. ${lC}`)}
         ${block(`Composição ao longo do tempo · ${esc(ci.curto)}`, "% das operações de crédito · mensal", tsChart(PARTS.map(([kk, n, c]) => ({ name: n, pts: I.filter(x => x[kk] != null).map(x => ({ d: x.d, v: x[kk] })), c: cor(c), w: 2 })).filter(x => x.pts.some(p => p.v > 0)), { unit: "%", fmt: v => nf(v, 0), label: "Composição da carteira da instituição" }), `Contas 1610, 1620, 1630 e 1640 sobre 1600 do balancete da instituição. ${lC}`)}</div>`;
     }
@@ -2409,8 +2437,8 @@ function renderRural() {
     const pai = paiDe(rus.esc), idsL = ["sfn", pai, rus.esc].filter((v, i, a) => v && a.indexOf(v) === i);
     const evL = idsL.map(id => { const x = C.escopos.find(z => z.id === id); return { name: x.nome, pts: indexa(co[id], "rur"), c: cor(x.cor), w: !ehI && id === rus.esc ? 3 : 1.6 }; })
       .concat(ehI ? [{ name: ci.curto, pts: indexa(I, "rur"), c: cI, w: 3 }] : []);
-    const lkC = `<a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif, Banco Central</a>`, miI = ehI && lastP(I).rur < 1;
-    const absI = ehI ? block(`Carteira rural · ${esc(ci.curto)}`, "Saldo mensal · conta 1630", tsChart([{ name: ci.curto, pts: I.filter(x => x.rur > 0).map(x => ({ d: x.d, v: x.rur * (miI ? 1000 : 1) })), c: cI, w: 3 }], { fmt: v => nf(v, miI ? 0 : 2), unit: miI ? " mi" : " bi", dots: true, label: "Carteira rural da instituição" }), `R$ ${miI ? "milhões" : "bilhões"}, balancete mensal da instituição. ${lkC}`)
+    const lkC = `<a href="${esc(C.meta.url_cosif)}" target="_blank" rel="noopener">Balancetes Cosif, Banco Central</a>`, miI = ehI && (fxv(lastP(I).rur, lastP(I).d) ?? lastP(I).rur) < 1;
+    const absI = ehI ? block(`Carteira rural · ${esc(ci.curto)}`, "Saldo mensal · conta 1630", tsChart(fxSer([{ name: ci.curto, pts: I.filter(x => x.rur > 0).map(x => ({ d: x.d, v: x.rur * (miI ? 1000 : 1) })), c: cI, w: 3 }]), { fmt: v => nf(v, miI ? 0 : 2), unit: " " + (miI ? UN.mi() : UN.bi()), dots: true, label: "Carteira rural da instituição" }), `${rotBi(miI)}, balancete mensal da instituição${USD() ? " (PTAX de fim de cada mês)" : ""}. ${lkC}`)
       + block(`Fontes de recursos ao longo do tempo · ${esc(ci.curto)}`, "% da carteira rural · mensal", tsChart(FONTES.map(([k, n, c]) => ({ name: n, pts: I.filter(x => x[k] != null).map(x => ({ d: x.d, v: x[k] })), c: cor(c), w: 2 })).filter(x => x.pts.some(p => p.v > 0)), { unit: "%", fmt: v => nf(v, 0), label: "Fontes de recursos da instituição" }), `Contas 1630 a 1634 do balancete. ${lkC}`) : "";
     const ids = CMP2.filter(id => co[id]?.length).concat(CMP2.includes(rus.esc) ? [] : [rus.esc]), cRur = ci && ci.rur > 0;
     const rowsF = ids.map(id => ({ name: C.escopos.find(x => x.id === id).nome, v: lastP(co[id]), sel: id === rus.esc })).concat(cRur ? [{ name: ci.curto, v: ci, sel: true }] : []);
@@ -2489,7 +2517,7 @@ function renderRankings() {
     if (["safra", "safra_var"].includes(rks.ind)) uni.forEach(i => { const sf = safraDaInst(i); if (sf) cache.saf.set(i.id, sf); });
     let lst = uni.map(i => ({ i, v: valorRank(i, rks.ind, cache) })).filter(x => x.v != null && isFinite(x.v));
     lst.sort((a, b) => rks.dir === "asc" ? a.v - b.v : b.v - a.v);
-    const isPct = PCT_IND.includes(rks.ind), fmtV = (v) => isPct ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%" : rks.ind === "lucro" ? brlMi(v) : rks.ind === "safra" ? brl(v, 1) : biCart(v);
+    const isPct = PCT_IND.includes(rks.ind), fmtV = (v) => isPct ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%" : rks.ind === "lucro" ? brlMi(v, janelaM(Q?.meta?.ref || FXD.d, 12), "fluxo") : rks.ind === "safra" ? brl(v, 1, janSafra(D.meta.safra_atual).filter(m => m <= D.meta.ref.slice(0, 7)), "fluxo") : biCart(v);
     const md = median(lst.map(x => x.v)), shown = lst.slice(0, rks.n);
     // instituição escolhida no filtro: barra destacada; fora das mostradas, aparece no fim com a posição real
     const kI = INSTG ? lst.findIndex(x => x.i.id === INSTG) : -1, extra = kI >= shown.length ? lst[kI] : null, barras = shown.concat(extra ? [extra] : []);
@@ -2543,7 +2571,7 @@ function secaoFamilias(sg, lS) {
   const gL = (c, n, co, w = 2) => { if (!has(c)) return []; const p = sg[c].p; return [{ name: n, pts: p.map(x => { const y = at12(p, x.d); return y ? { d: x.d, v: (x.v / y.v - 1) * 100 } : null; }).filter(Boolean), c: co, w }]; };
   return `${secao("visao-familias", `SGS · ${L("29034") ? ym(L("29034").d) : ""} · Brasil`, "Famílias e crédito na economia", "Comprometimento de renda, endividamento e crédito sobre o PIB: os indicadores agregados que o REF usa para avaliar a capacidade de pagamento.")}
     <div class="kpis">${kp("Comprometimento de renda", "29034", "serviço da dívida / renda")}${kp("Endividamento das famílias", "29037", "dívida / renda de 12 meses")}${kp("Endividamento sem habitacional", "29038", "dívida exceto imobiliário / renda")}${kp("Crédito / PIB", "20622", "saldo do SFN sobre o PIB")}
-      ${has("28203") ? kpiBox("Crédito ampliado a empresas e famílias", nf(L("28203").v / 1e6, 1), " tri", `${arrow(gr("28203"))}${sgn(gr("28203"))} em 12 meses`, "flat", `inclui mercado de capitais e dívida externa · ${fo("28203")}`) : ""}</div>
+      ${has("28203") ? kpiBox("Crédito ampliado a empresas e famílias", ...vU(L("28203").v, L("28203").d, "saldo", 1), `${arrow(gr("28203"))}${sgn(gr("28203"))} em 12 meses`, "flat", `inclui mercado de capitais e dívida externa · ${fo("28203")}`) : ""}</div>
     <div class="grid2">${block("Comprometimento de renda das famílias", "% da renda disponível · mensal", tsChart(ln("29034", "Comprometimento de renda", cor("#2B2F33"), 3), { unit: "%", fmt: v => nf(v, 1), label: "Comprometimento de renda" }),
         `Serviço da dívida (juros e amortização) com o SFN sobre a renda nacional disponível bruta das famílias. O REF de out/26 aponta o maior nível em 21 anos. SGS 29034 · ${lS}`)}
       ${block("Endividamento das famílias", "% da renda acumulada em 12 meses · mensal", tsChart(ln("29037", "Total", cor("#2B2F33"), 3).concat(ln("29038", "Sem habitacional", "#C08A2E", 2)), { unit: "%", fmt: v => nf(v, 1), label: "Endividamento das famílias" }),
@@ -2562,7 +2590,7 @@ function blocosPorte(gN, segN) {
     const g = y ? (l.cart / y.cart - 1) * 100 : null, dI = y ? l.inad - y.inad : null, dA = y ? l.ap - y.ap : null;
     return { lbl, l, g, dI, dA }; };
   const tab = (rows) => { const mx = Math.max(...rows.map(r => r.l.ap), 1);
-    return `<div class="tbl-wrap"><table><thead><tr><th>Faixa</th><th class="num">Carteira</th><th class="num">12 meses</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl.</th><th class="num">AP 12m</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.lbl)}</td><td class="num">${biCart(r.l.cart)}</td><td class="num ${cls(r.g)}">${sgn(r.g)}</td><td class="num">${nf(r.l.inad, 2)}%</td><td class="num"><b>${nf(r.l.ap, 2)}%</b></td><td class="num ${r.dA == null ? "flat" : r.dA > 0.05 ? "down" : r.dA < -0.05 ? "up" : "flat"}">${sgn(r.dA, 2, " p.p.")}</td></tr>`).join("")}</tbody></table></div>`; };
+    return `<div class="tbl-wrap"><table><thead><tr><th>Faixa</th><th class="num">Carteira</th><th class="num">12 meses</th><th class="num">Inad. > 90d</th><th class="num">Ativo probl.</th><th class="num">AP 12m</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.lbl)}</td><td class="num">${biCart(r.l.cart, r.l.d)}</td><td class="num ${cls(r.g)}">${sgn(r.g)}</td><td class="num">${nf(r.l.inad, 2)}%</td><td class="num"><b>${nf(r.l.ap, 2)}%</b></td><td class="num ${r.dA == null ? "flat" : r.dA > 0.05 ? "down" : r.dA < -0.05 ? "up" : "flat"}">${sgn(r.dA, 2, " p.p.")}</td></tr>`).join("")}</tbody></table></div>`; };
   const pj = PORTE_PJ.map(k => row("PJ", k, k === "Médio" ? "Média" : k === "Pequeno" ? "Pequena" : k === "Grande" ? "Grande" : "Micro")).filter(Boolean);
   const pf = PORTE_PF.map(k => row("PF", k, k.replace(" salários mínimos", " s.m.").replace(" salário mínimo", " s.m."))).filter(Boolean);
   const cs = ["#8C4A3A", "#C08A2E", "#7A9CB0", cor("#2B2F33")];
@@ -2586,27 +2614,27 @@ function renderVisao() {
     const scrB = R.scr.serie.BR, iS = lastP(scrB.sfn.total), iSy = at12(scrB.sfn.total, iS.d), iC = lastP(scrB.coop.total), iB = lastP(scrB.bancos.total);
     const shC = iC.cart / iS.cart * 100, shCy = (at12(scrB.coop.total, iC.d)?.cart || 0) / (iSy?.cart || 1) * 100;
     const S0 = D.meta.safra_atual, cpS = D.comp[String(S0)].sfn.BR, cpC = D.comp[String(S0)].coop.BR;
-    const saf = sum4(cpS.a), safP = sum4(cpS.p), safC = sum4(cpC.a), safCP = sum4(cpC.p);
+    const saf = sum4(cpS.a), safP = sum4(cpS.p), safC = sum4(cpC.a), safCP = sum4(cpC.p), safJ = janSafra(S0).filter(m => m <= D.meta.ref.slice(0, 7));
     const bas = lastP(R.ifd.serie.sfn);
     const rr = (g, seg) => { const a = R.scr.serie[g]?.[seg]?.rural, l = lastP(a), y = l ? at12(a, l.d) : null; return { l, y, g: l && y ? (l.cart / y.cart - 1) * 100 : null }; };
     const ruS = rr("BR", "sfn"), ruC = rr("BR", "coop");
     const fS = (c) => `${ym(C.meta.refs.sgs)} · SGS ${c}${tagNovo(C.meta.novo_desde.sgs)}`, fR = `${ym(iS.d)} · Brasil · SCR.data${tagNovo(R.meta.novo_desde.scr)}`;
     const kp = `<div class="kpis">
-      ${kpiBox("Saldo de crédito", nf(sT.l.v / 1e6, 2), " tri", `${arrow(sT.g)}${sgn(sT.g)} em 12 meses`, "flat", fS("20539"))}
-      ${kpiBox("Concessões em 12 meses", nf(cT.s12 / 1e6, 2), " tri", `${arrow(cT.yoy12)}${sgn(cT.yoy12)} sobre os 12 meses anteriores`, cls(cT.yoy12), fS("20631"))}
+      ${kpiBox("Saldo de crédito", ...vU(sT.l.v, sT.l.d, "saldo", 2), `${arrow(sT.g)}${sgn(sT.g)} em 12 meses`, "flat", fS("20539"))}
+      ${kpiBox("Concessões em 12 meses", ...vU(cT.s12, janelaM(cT.d, 12), "fluxo", 2), `${arrow(cT.yoy12)}${sgn(cT.yoy12)} sobre os 12 meses anteriores`, cls(cT.yoy12), fS("20631"))}
       ${kpiBox("Inadimplência > 90 dias", nf(iS.inad, 2), "%", `${arrow(iS.inad - iSy.inad)}${sgn(iS.inad - iSy.inad, 2, " p.p.")} em 12 meses`, iS.inad > iSy.inad ? "down" : "up", fR)}
       ${kpiBox("Atraso de 15 a 90 dias", nf(iS.a15, 2), "%", `${arrow(iS.a15 - iSy.a15)}${sgn(iS.a15 - iSy.a15, 2, " p.p.")} em 12 meses`, iS.a15 > iSy.a15 ? "down" : "up", fR)}
       ${kpiBox("Cooperativas na carteira", nf(shC, 1), "%", `${sgn(shC - shCy, 1, " p.p.")} em 12 meses`, shC > shCy ? "up" : "down", `${ym(iC.d)} · SCR.data`)}
-      ${kpiBox("Carteira rural", nf(ruS.l?.cart, 0), " bi", `${arrow(ruS.g)}${sgn(ruS.g)} em 12 meses`, "flat", `${ym(iS.d)} · SCR.data`)}
-      ${kpiBox(`Safra ${safraLbl(S0)} contratada`, nf(saf / 1000, 1), " bi", `${arrow(pct(saf, safP))}${sgn(pct(saf, safP))} contra o mesmo ponto`, cls(pct(saf, safP)), `até ${dmy(D.meta.ref)} · SICOR${tagNovo(D.meta.novo_desde)}`)}
+      ${kpiBox("Carteira rural", ...vU(ruS.l?.cart * 1000, ruS.l?.d, "saldo", 0), `${arrow(ruS.g)}${sgn(ruS.g)} em 12 meses`, "flat", `${ym(iS.d)} · SCR.data`)}
+      ${kpiBox(`Safra ${safraLbl(S0)} contratada`, ...vU(saf, safJ, "fluxo", 1), `${arrow(pct(saf, safP))}${sgn(pct(saf, safP))} contra o mesmo ponto`, cls(pct(saf, safP)), `até ${dmy(D.meta.ref)} · SICOR${tagNovo(D.meta.novo_desde)}`)}
       ${kpiBox("Basileia do sistema", nf(bas.basil, 1), "%", "PR / RWA somados", "flat", `${ym(bas.d)} · IF.data`)}
     </div>`;
     const q = (k) => lastP(Q.agg[k]?.r12);
     const dest = [
-      `Concessões do SFN somaram ${triBi(cT.s12)} nos 12 meses até ${ym(cT.d)}, ${sgn(cT.yoy12)} sobre os 12 meses anteriores (PF ${sgn(cF.yoy12)}, PJ ${sgn(cJ.yoy12)}, nominal).`,
+      `Concessões do SFN somaram ${triBi(cT.s12, janelaM(cT.d, 12), "fluxo")} nos 12 meses até ${ym(cT.d)}, ${sgn(cT.yoy12)} sobre os 12 meses anteriores (PF ${sgn(cF.yoy12)}, PJ ${sgn(cJ.yoy12)}, nominal).`,
       `Inadimplência acima de 90 dias do SFN em ${nf(iS.inad, 2)}% em ${ym(iS.d)} (${sgn(iS.inad - iSy.inad, 2, " p.p.")} em 12 meses). Cooperativas em ${nf(iC.inad, 2)}% e bancos em ${nf(iB.inad, 2)}%. Atraso de 15 a 90 dias em ${nf(iS.a15, 2)}%.`,
-      `Safra ${safraLbl(S0)}: ${brl(saf, 1)} contratados até ${dmy(D.meta.ref)}, ${sgn(pct(saf, safP))} contra o mesmo ponto da anterior. Cooperativas: ${sgn(pct(safC, safCP))}, com ${nf(safC / saf * 100, 1)}% do total. Os meses recentes ainda recebem registros.`,
-      ruS.l && ruC.l ? `Carteira rural do SFN em ${biCart(ruS.l.cart)} em ${ym(ruS.l.d)} (${sgn(ruS.g)} em 12 meses). Inadimplência rural das cooperativas em ${nf(ruC.l.inad, 2)}% (${sgn(ruC.l.inad - ruC.y.inad, 2, " p.p.")}).` : "",
+      `Safra ${safraLbl(S0)}: ${brl(saf, 1, safJ, "fluxo")} contratados até ${dmy(D.meta.ref)}, ${sgn(pct(saf, safP))} contra o mesmo ponto da anterior. Cooperativas: ${sgn(pct(safC, safCP))}, com ${nf(safC / saf * 100, 1)}% do total. Os meses recentes ainda recebem registros.`,
+      ruS.l && ruC.l ? `Carteira rural do SFN em ${biCart(ruS.l.cart, ruS.l.d, "saldo")} em ${ym(ruS.l.d)} (${sgn(ruS.g)} em 12 meses). Inadimplência rural das cooperativas em ${nf(ruC.l.inad, 2)}% (${sgn(ruC.l.inad - ruC.y.inad, 2, " p.p.")}).` : "",
       `ROE de 12 meses até ${ym(Q.meta.ref)}: SFN ${nf(q("sfn")?.roe, 1)}%, cooperativas ${nf(q("coop")?.roe, 1)}% e bancos ${nf(q("bancos")?.roe, 1)}%.`,
     ].filter(Boolean);
     // concessões (SGS)
@@ -2616,7 +2644,7 @@ function renderVisao() {
                  ["PJ", [["pj_livres", "Recursos livres — total"], ["20642", "Capital de giro"], ["20656", "Cartão de crédito"], ["20686", "Direcionados — total"], ["20689", "Rural"]]]];
     const mx = Math.max(...MOD.flatMap(([, l]) => l.map(([c]) => Math.abs(R12(c)?.yoy12 || 0))), 5);
     const modRows = MOD.map(([g, l]) => `<tr class="tot"><td colspan="6">${g === "PF" ? "Pessoas físicas" : "Pessoas jurídicas"}</td></tr>` + l.filter(([c]) => sg[c]).map(([c, n]) => { const m = L(c), r = R12(c), v = r?.yoy12;
-      return `<tr><td>${esc(n)}<small>${c.match(/^\d+$/) ? "SGS " + c : "calculada"}</small></td><td class="num">${triBi(m?.v)}</td><td class="num ${cls(r?.mes_yoy)}">${sgn(r?.mes_yoy)}</td><td class="num">${triBi(r?.s12)}</td><td class="num ${cls(v)}"><b>${sgn(v)}</b></td>
+      return `<tr><td>${esc(n)}<small>${c.match(/^\d+$/) ? "SGS " + c : "calculada"}</small></td><td class="num">${triBi(m?.v, m?.d, "fluxo")}</td><td class="num ${cls(r?.mes_yoy)}">${sgn(r?.mes_yoy)}</td><td class="num">${triBi(r?.s12, r?.d ? janelaM(r.d, 12) : undefined, "fluxo")}</td><td class="num ${cls(v)}"><b>${sgn(v)}</b></td>
         <td class="bar-cell"><span class="b" style="left:50%;width:${Math.abs(v || 0) / mx * 45}%;${(v || 0) < 0 ? `transform:translate(-100%,-50%);` : ""}background:${(v || 0) < 0 ? "var(--down)" : "var(--up)"};border-radius:2px"></span></td></tr>`; }).join("")).join("");
     const lS = `<a href="${esc(C.meta.url_sgs)}" target="_blank" rel="noopener">SGS, Banco Central</a>`;
     // SCR.data por segmento
@@ -2631,14 +2659,14 @@ function renderVisao() {
     const scrL = SEGS.map(([k, n]) => ({ name: n, pts: idx(s[k]?.total), c: segCor[k], w: k === vg.seg ? 3 : 1.6 }));
     const gC = (g, seg, corte = "total") => { const a = R.scr.serie[g]?.[seg]?.[corte], l = lastP(a), y = l ? at12(a, l.d) : null; return l && y ? (l.cart / y.cart - 1) * 100 : null; };
     const segTab = ["BR", "MG"].map(g => SEGS.map(([sk, sn]) => { const l = lastP(R.scr.serie[g]?.[sk]?.total);
-      return `<tr${g === vg.geo && sk === vg.seg ? ' style="background:var(--panel)"' : ""}><td>${g === "BR" ? "Brasil" : "Minas Gerais"} · ${sn}</td><td class="num">${biCart(l?.cart)}</td><td class="num ${cls(gC(g, sk))}">${sgn(gC(g, sk))}</td><td class="num">${sgn(gC(g, sk, "PF"))}</td><td class="num">${sgn(gC(g, sk, "PJ"))}</td><td class="num">${sgn(gC(g, sk, "rural"))}</td><td class="num">${nf(l?.inad, 2)}%</td></tr>`; }).join("")).join("");
+      return `<tr${g === vg.geo && sk === vg.seg ? ' style="background:var(--panel)"' : ""}><td>${g === "BR" ? "Brasil" : "Minas Gerais"} · ${sn}</td><td class="num">${biCart(l?.cart, l?.d)}</td><td class="num ${cls(gC(g, sk))}">${sgn(gC(g, sk))}</td><td class="num">${sgn(gC(g, sk, "PF"))}</td><td class="num">${sgn(gC(g, sk, "PJ"))}</td><td class="num">${sgn(gC(g, sk, "rural"))}</td><td class="num">${nf(l?.inad, 2)}%</td></tr>`; }).join("")).join("");
     const Md = R.scr.modal[`${vg.geo}|${vg.seg}`] || {}, ds = Object.keys(Md).sort(), d1 = ds[ds.length - 1], d0 = ds[0], prev = new Map((Md[d0] || []).map(x => [x.cli + "|" + x.mod, x]));
     let mit = (Md[d1] || []).filter(x => vg.corte === "total" || vg.corte === x.cli || (vg.corte.startsWith("rural") && /rura/i.test(x.mod) && (vg.corte === "rural" || x.cli === "PF")));
     const totM = mit.reduce((a, x) => a + x.cart, 0);
     mit = mit.sort((a, b) => b.cart - a.cart).slice(0, 14);
     const mxI = Math.max(...mit.map(x => x.inad), 1);
     const modScr = mit.map(x => { const p = prev.get(x.cli + "|" + x.mod), gg = p ? (x.cart / p.cart - 1) * 100 : null, dv = p ? x.inad - p.inad : null;
-      return `<tr><td>${esc(x.mod)}<small>${x.cli}</small></td><td class="num">${biCart(x.cart)}</td><td class="num">${nf(x.cart / totM * 100, 1)}%</td><td class="num ${cls(gg)}">${sgn(gg)}</td><td class="num"><b>${nf(x.inad, 2)}%</b></td><td class="bar-cell"><span class="b" style="width:calc(${x.inad / mxI * 100}% - 8px);background:var(--down)"></span></td><td class="num ${dv == null ? "flat" : dv > 0.05 ? "down" : dv < -0.05 ? "up" : "flat"}">${dv == null ? "—" : sgn(dv, 2, " p.p.")}</td><td class="num">${nf(x.a15, 2)}%</td></tr>`; }).join("");
+      return `<tr><td>${esc(x.mod)}<small>${x.cli}</small></td><td class="num">${biCart(x.cart, R.scr.ref)}</td><td class="num">${nf(x.cart / totM * 100, 1)}%</td><td class="num ${cls(gg)}">${sgn(gg)}</td><td class="num"><b>${nf(x.inad, 2)}%</b></td><td class="bar-cell"><span class="b" style="width:calc(${x.inad / mxI * 100}% - 8px);background:var(--down)"></span></td><td class="num ${dv == null ? "flat" : dv > 0.05 ? "down" : dv < -0.05 ? "up" : "flat"}">${dv == null ? "—" : sgn(dv, 2, " p.p.")}</td><td class="num">${nf(x.a15, 2)}%</td></tr>`; }).join("");
     // segmentos e sistemas lado a lado
     const pa = (k) => P.agg[k]?.[P.meta.ref];
     const COLS = [["sfn", "SFN"], ["coop", "Cooperativas"], ["bancos", "Bancos"], ["cong_sicoob", "Conglomerado Sicoob"], ["cong_sicredi", "Conglomerado Sicredi"], ["sicoob_mg", "Sicoob MG"]];
@@ -2667,13 +2695,13 @@ function renderVisao() {
       ${block("Destaques", "Calculados a partir das bases do painel", `<ol class="hl">${dest.map(d => `<li>${esc(d)}</li>`).join("")}</ol>`, "Frases montadas com os números de cada base; nenhuma estimativa.")}
       ${secao("visao-concessoes", `SGS · ${ym(C.meta.refs.sgs)} · Brasil`, "Saldo e concessões", "Séries do SGS, que existem só para o SFN como um todo e por modalidade.")}
       <div class="kpis">
-        ${kpiBox("Saldo PF", nf(sF.l.v / 1e6, 2), " tri", `${arrow(sF.g)}${sgn(sF.g)} em 12 meses`, "flat", "SGS 20541")}
-        ${kpiBox("Saldo PJ", nf(sJ.l.v / 1e6, 2), " tri", `${arrow(sJ.g)}${sgn(sJ.g)} em 12 meses`, "flat", "SGS 20540")}
-        ${kpiBox("Concessões PF · 12 meses", nf(cF.s12 / 1e6, 2), " tri", `${arrow(cF.yoy12)}${sgn(cF.yoy12)}`, cls(cF.yoy12), "SGS 20633")}
-        ${kpiBox("Concessões PJ · 12 meses", nf(cJ.s12 / 1e6, 2), " tri", `${arrow(cJ.yoy12)}${sgn(cJ.yoy12)}`, cls(cJ.yoy12), "SGS 20632")}
+        ${kpiBox("Saldo PF", ...vU(sF.l.v, sF.l.d, "saldo", 2), `${arrow(sF.g)}${sgn(sF.g)} em 12 meses`, "flat", "SGS 20541")}
+        ${kpiBox("Saldo PJ", ...vU(sJ.l.v, sJ.l.d, "saldo", 2), `${arrow(sJ.g)}${sgn(sJ.g)} em 12 meses`, "flat", "SGS 20540")}
+        ${kpiBox("Concessões PF · 12 meses", ...vU(cF.s12, janelaM(cF.d, 12), "fluxo", 2), `${arrow(cF.yoy12)}${sgn(cF.yoy12)}`, cls(cF.yoy12), "SGS 20633")}
+        ${kpiBox("Concessões PJ · 12 meses", ...vU(cJ.s12, janelaM(cJ.d, 12), "fluxo", 2), `${arrow(cJ.yoy12)}${sgn(cJ.yoy12)}`, cls(cJ.yoy12), "SGS 20632")}
       </div>
       <div class="grid2">${block("Ritmo das concessões", "Acumulado em 12 meses, variação sobre os 12 meses anteriores (% nominal)", tsChart(yoyL, { unit: "%", fmt: v => nf(v, 1), label: "Concessões 12 meses" }), `SGS 20631, 20633 e 20632 · ${lS}`)}
-        ${block("Concessões mensais", "R$ bilhões por mês", tsChart(menL, { fmt: v => nf(v, 0), label: "Concessões mensais" }), `SGS 20633 e 20632 · ${lS}`)}</div>
+        ${block("Concessões mensais", `${rotBi(false)} por mês`, tsChart(fxSer(menL, "fluxo"), { fmt: v => nf(v, 0), label: "Concessões mensais" }), `SGS 20633 e 20632 · ${lS}`)}</div>
       ${block(`Concessões por modalidade · ${ym(C.meta.refs.sgs)}`, "SFN · mês, 12 meses e variação sobre os 12 meses anteriores",
         `<div class="tbl-wrap"><table><thead><tr><th>Modalidade</th><th class="num">No mês</th><th class="num">Mês a/a</th><th class="num">12 meses</th><th class="num">12m a/a</th><th style="min-width:140px"></th></tr></thead><tbody>${modRows}</tbody></table></div>`,
         `PJ livres e PF pessoal não consignado são calculadas por diferença entre séries (PJ total − PJ direcionados; pessoal total − consignado). Valores nominais. ${lS}`)}
@@ -2708,9 +2736,9 @@ function renderConsig() {
     const lS = `<a href="${esc(C.meta.url_sgs)}" target="_blank" rel="noopener">SGS, Banco Central</a>`, fo = (c) => `${ym(L(c).d)} · SGS ${c}${tagNovo(C.meta.novo_desde.sgs)}`;
     const shP = L("20576") && L("20579") ? L("20576").v / L("20579").v * 100 : null;
     const kp = `<div class="kpis">
-      ${kpiBox("Saldo · setor privado", nf(L("20576").v / 1000, 1), " bi", `${arrow(gr("20576"))}${sgn(gr("20576"))} em 12 meses`, "flat", fo("20576"))}
-      ${kpiBox("Participação no consignado", nf(shP, 1), "%", `consignado total ${triBi(L("20579")?.v)}`, "flat", "SGS 20576 sobre 20579")}
-      ${has("20668") ? kpiBox("Concessões · setor privado, 12 meses", nf(R12("20668")?.s12 / 1000, 1), " bi", `${arrow(R12("20668")?.yoy12)}${sgn(R12("20668")?.yoy12)} sobre os 12 meses anteriores`, cls(R12("20668")?.yoy12), fo("20668")) : ""}
+      ${kpiBox("Saldo · setor privado", ...vU(L("20576").v, L("20576").d, "saldo", 1), `${arrow(gr("20576"))}${sgn(gr("20576"))} em 12 meses`, "flat", fo("20576"))}
+      ${kpiBox("Participação no consignado", nf(shP, 1), "%", `consignado total ${triBi(L("20579")?.v, L("20579")?.d, "saldo")}`, "flat", "SGS 20576 sobre 20579")}
+      ${has("20668") ? kpiBox("Concessões · setor privado, 12 meses", ...vU(R12("20668")?.s12, R12("20668")?.d ? janelaM(R12("20668").d, 12) : undefined, "fluxo", 1), `${arrow(R12("20668")?.yoy12)}${sgn(R12("20668")?.yoy12)} sobre os 12 meses anteriores`, cls(R12("20668")?.yoy12), fo("20668")) : ""}
       ${has("21116") ? kpiBox("Inadimplência · setor privado", nf(L("21116").v, 2), "%", `${arrow(dpp("21116"))}${sgn(dpp("21116"), 2, " p.p.")} em 12 meses`, dpp("21116") > 0.05 ? "down" : "up", `consignado total: ${nf(L("21119")?.v, 2)}% · ${fo("21116")}`) : ""}
       ${has("20744") ? kpiBox("Taxa média · setor privado", nf(L("20744").v, 1), "% a.a.", `${sgn(dpp("20744"), 1, " p.p.")} em 12 meses`, "flat", fo("20744")) : ""}
     </div>`;
@@ -2724,15 +2752,15 @@ function renderConsig() {
     const OC = [["Empregado de empresa privada", "Empregado de empresa privada"], ["Servidor ou empregado público", "Servidor ou empregado público"], ["Aposentado/pensionista", "Aposentado ou pensionista"], ["Total", "Consignado total"]];
     const ocRows = cs ? OC.map(([k, n]) => ["bancos", "coop"].map(sgm => { const a = cs[sgm]?.[k], l = lastP(a), y = l ? at12(a, l.d) : null; if (!l) return "";
       const g = y ? (l.cart / y.cart - 1) * 100 : null, dA = y ? l.ap - y.ap : null;
-      return `<tr${k === "Total" ? ' class="tot"' : ""}><td>${esc(n)}<small>${sgm === "coop" ? "cooperativas" : "bancos"}</small></td><td class="num">${biCart(l.cart)}</td><td class="num ${cls(g)}">${sgn(g)}</td><td class="num">${nf(l.inad, 2)}%</td><td class="num">${nf(l.a15, 2)}%</td><td class="num"><b>${nf(l.ap, 2)}%</b></td><td class="num ${dA == null ? "flat" : dA > 0.05 ? "down" : dA < -0.05 ? "up" : "flat"}">${sgn(dA, 2, " p.p.")}</td></tr>`; }).join("")).join("") : "";
+      return `<tr${k === "Total" ? ' class="tot"' : ""}><td>${esc(n)}<small>${sgm === "coop" ? "cooperativas" : "bancos"}</small></td><td class="num">${biCart(l.cart, l.d)}</td><td class="num ${cls(g)}">${sgn(g)}</td><td class="num">${nf(l.inad, 2)}%</td><td class="num">${nf(l.a15, 2)}%</td><td class="num"><b>${nf(l.ap, 2)}%</b></td><td class="num ${dA == null ? "flat" : dA > 0.05 ? "down" : dA < -0.05 ? "up" : "flat"}">${sgn(dA, 2, " p.p.")}</td></tr>`; }).join("")).join("") : "";
     const apL = cs ? [["bancos", "Bancos", css("--grafite-2"), 2], ["coop", "Cooperativas", cor("#00AE9D"), 3]].map(([sgm, n, co, w]) => ({ name: n, pts: (cs[sgm]?.["Empregado de empresa privada"] || []).map(p => ({ d: p.d, v: p.ap })), c: co, w })) : [];
     $("#view").innerHTML = `<div><div class="eyebrow">SGS · SCR.data</div><h2>Consignado</h2>
       <p class="lede">O Crédito do Trabalhador (desde mar/25) abriu o consignado privado a qualquer empregado com carteira assinada, sem convênio com o empregador. O REF de out/26 mostra ampliação do acesso, entrada de tomadores de maior risco e inadimplência que acelera a partir do quinto mês. A separação entre setor privado, público e INSS só existe no agregado do SFN; o SCR.data permite aproximar o consignado privado de bancos e cooperativas pela ocupação do tomador. Não há dado público confiável por instituição.</p></div>
       ${kp}
-      <div class="grid2">${block("Concessões por tipo de consignado", "R$ bilhões por mês", tsChart(concL, { fmt: v => nf(v, 1), label: "Concessões de consignado" }),
+      <div class="grid2">${block("Concessões por tipo de consignado", `${rotBi(false)} por mês`, tsChart(fxSer(concL, "fluxo"), { fmt: v => nf(v, 1), label: "Concessões de consignado" }),
           `SGS 20668 (setor privado) e 20670 (INSS). Setor público calculado: consignado total (20671) menos privado e INSS. ${lS}`)}
         ${block("Inadimplência do consignado", "% da carteira, atraso acima de 90 dias · mensal", tsChart(inadL, { unit: "%", fmt: v => nf(v, 1), label: "Inadimplência do consignado" }), `SGS 21116 e 21119 · ${lS}`)}</div>
-      <div class="grid2">${block("Saldo do consignado privado", "R$ bilhões · mensal", tsChart(salL, { fmt: v => nf(v, 0), label: "Saldo do consignado privado" }), `SGS 20576 · ${lS}`)}
+      <div class="grid2">${block("Saldo do consignado privado", `${rotBi(false)} · mensal`, tsChart(fxSer(salL), { fmt: v => nf(v, 0), label: "Saldo do consignado privado" }), `SGS 20576 · ${lS}`)}
         ${cs ? block("Ativo problemático no consignado de empregados do setor privado", `SCR.data · Brasil · ${ym(R.scr.ref)}`, tsChart(apL, { unit: "%", fmt: v => nf(v, 1), label: "Ativo problemático do consignado privado" }),
           `Recorte do SCR.data: crédito pessoal com consignação em folha de PF cuja ocupação é "empregado de empresa privada". É a aproximação pública do consignado privado por segmento. ${linkR("scr")}`) : ""}</div>
       ${cs ? block("Consignado por ocupação do tomador e segmento", `SCR.data · Brasil · ${ym(R.scr.ref)} · crescimento e variação do ativo problemático em 12 meses`,
@@ -2848,8 +2876,8 @@ function renderTerr() {
     const unid = BRv ? "estados" : "municípios", nUnid = Object.keys(MAPA.m).length;
     const mantidas = legado ? [] : Object.entries(T.meta.ufs).filter(([, x]) => x.situacao !== "ok");
     const kp = `<div class="kpis">
-      ${kpiBox(`Contratado ${emUF(gUF)} · safra ${safraLbl(S0)}`, nf(tot / 1000, 2), " bi", `${arrow(pct(tot, totP))}${sgn(pct(tot, totP))} contra o mesmo ponto`, cls(pct(tot, totP)), `${finN} · jul a ${mFim} · SICOR${tagNovo(TC.meta.novo_desde)}`)}
-      ${kpiBox(`Safra ${safraLbl(S0 - 1)} inteira`, nf(totT / 1000, 2), " bi", `${nf(totT ? tot / totT * 100 : null, 0)}% já contratado`, "flat", finN)}
+      ${kpiBox(`Contratado ${emUF(gUF)} · safra ${safraLbl(S0)}`, ...vU(tot, undefined, undefined, 2), `${arrow(pct(tot, totP))}${sgn(pct(tot, totP))} contra o mesmo ponto`, cls(pct(tot, totP)), `${finN} · jul a ${mFim} · SICOR${tagNovo(TC.meta.novo_desde)}`)}
+      ${kpiBox(`Safra ${safraLbl(S0 - 1)} inteira`, ...vU(totT, janSafra(S0 - 1), "fluxo", 2), `${nf(totT ? tot / totT * 100 : null, 0)}% já contratado`, "flat", finN)}
       ${BRv ? kpiBox("Participação de MG", nf(tot && A.MG ? A.MG.a / tot * 100 : null, 1), "%", A.MG ? `${brlMi(A.MG.a)} · ${sgn(pct(A.MG.a, A.MG.p))} contra o mesmo ponto` : "", "flat", "custeio e investimento")
         : kpiBox(`${unid[0].toUpperCase() + unid.slice(1)} com contratação`, nf(nMun, 0), "", `de ${nUnid} ${unid} ${BRv ? "" : "de " + ts.uf}`, "flat", "safra corrente até a data")}
       ${kpiBox(`Concentração · ${BRv ? "5" : "10"} maiores (${nivN})`, nf(tot ? rows.slice(0, BRv ? 5 : 10).reduce((s_, r) => s_ + r.a, 0) / tot * 100 : null, 0), "%", `${rows.length} ${tBase() ? unid : "regiões"} com operação`, "flat", "do valor contratado")}
@@ -2877,14 +2905,14 @@ function renderTerr() {
       const prL = Object.entries(pr).sort((a, b) => b[1] - a[1]).slice(0, 8), pgT = pg[0] + pg[1] + pg[2];
       det = `<div class="eyebrow">${tNivs().find(x => x[0] === tNivel())[1]}${!tBase() ? ` · ${muns.length} ${unid}` : tReg(ts.sel).mi ? " · " + esc(tReg(ts.sel).mi) : ""}</div><h3 style="margin:2px 0 6px">${esc(tNome(ts.sel))} <button class="linkbtn" id="tlimpa" type="button">limpar</button></h3>
         <div class="pair"><div><span class="eyebrow">Safra ${safraLbl(S0)} · ${finN}</span><span class="big">${brlMi(r.a)}</span><span class="${cls(r.v)}">${r.v == null ? "" : sgn(r.v) + " contra o mesmo ponto"}</span></div>
-        <div><span class="eyebrow">Participação ${BRv ? "no Brasil" : emUF(ts.uf)}</span><span class="big">${nf(tot ? r.a / tot * 100 : null, 2)}%</span><span class="flat">safra ${safraLbl(S0 - 1)} inteira: ${brlMi(r.t)}</span></div></div>
+        <div><span class="eyebrow">Participação ${BRv ? "no Brasil" : emUF(ts.uf)}</span><span class="big">${nf(tot ? r.a / tot * 100 : null, 2)}%</span><span class="flat">safra ${safraLbl(S0 - 1)} inteira: ${brlMi(r.t, janSafra(S0 - 1), "fluxo")}</span></div></div>
         ${r.c + r.i ? hbars([{ name: "Custeio", v: r.c / (r.c + r.i) * 100, c: "#4E8A3E" }, { name: "Investimento", v: r.i / (r.c + r.i) * 100, c: "#2B6F8A" }], { fmt: v => nf(v, 0) + "%", axis: false, L: 120, label: "Finalidade" }) : ""}
         ${pgT ? `<div class="eyebrow" style="margin:8px 0 2px">Programa</div>${hbars([{ name: "Pronaf", v: pg[0] / pgT * 100, c: "#7FC2B8" }, { name: "Pronamp", v: pg[1] / pgT * 100, c: "#3F9E91" }, { name: "Demais", v: pg[2] / pgT * 100, c: css("--grafite-2") }], { fmt: v => nf(v, 0) + "%", axis: false, L: 120, label: "Programa" })}` : ""}
         ${prL.length ? `<div class="eyebrow" style="margin:8px 0 2px">Produtos financiados · custeio e investimento${ts.prog !== "tot" ? ", todos os programas" : ""}${!tBase() || BRv ? " · soma dos 6 maiores de cada " + (BRv ? "estado" : "município") : ""}</div>${hbars(prL.map(([n, v]) => ({ name: n.length > 26 ? n.slice(0, 25) + "…" : n, v, c: css("--grafite-2") })), { fmt: v => brlMi(v), axis: false, L: 190, label: "Produtos" })}` : ""}`;
     }
     const shown = ts.all ? rows : rows.slice(0, 30), nivT = tNivs().find(x => x[0] === tNivel())[1], pctN = BRv ? "% do Brasil" : "% " + ts.uf;
     const tab = `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${nivT}</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">Mesmo ponto</th><th class="num">Variação</th><th class="num">${pctN}</th><th class="num">Investimento</th><th class="num">Pronaf</th></tr></thead><tbody>${shown.map((r, i) => { const velho = BRv && !legado && tNivel() === "uf" && T.meta.ufs[r.k]?.situacao === "mantido";
-      return `<tr${ts.sel === r.k ? ' style="background:var(--panel)"' : ""}><td class="num">${i + 1}</td><td><button type="button" class="linkbtn" data-tsel="${esc(r.k)}" style="text-align:left">${esc(tNome(r.k))}</button>${velho ? `<small class="down">⚠ dado de ${ym(T.meta.ufs[r.k].ref)}</small>` : tNivel() === "mun" && tReg(r.k).mi ? `<small>${esc(tReg(r.k).mi)}</small>` : BRv && tNivel() === "uf" ? `<small>${esc(tReg(r.k).rg || "")}</small>` : !tBase() ? `<small>${r.nm} ${unid}</small>` : ""}</td><td class="num"><b>${brlMi(r.a)}</b></td><td class="num">${brlMi(r.p)}</td><td class="num ${cls(r.v)}">${sgn(r.v)}</td><td class="num">${tot ? nf(r.a / tot * 100, 1) + "%" : "—"}</td><td class="num">${r.c + r.i ? nf(r.i / (r.c + r.i) * 100, 0) + "%" : "—"}</td><td class="num">${r.pn == null ? "—" : nf(r.pn, 0) + "%"}</td></tr>`; }).join("")}</tbody></table></div>
+      return `<tr${ts.sel === r.k ? ' style="background:var(--panel)"' : ""}><td class="num">${i + 1}</td><td><button type="button" class="linkbtn" data-tsel="${esc(r.k)}" style="text-align:left">${esc(tNome(r.k))}</button>${velho ? `<small class="down">⚠ dado de ${ym(T.meta.ufs[r.k].ref)}</small>` : tNivel() === "mun" && tReg(r.k).mi ? `<small>${esc(tReg(r.k).mi)}</small>` : BRv && tNivel() === "uf" ? `<small>${esc(tReg(r.k).rg || "")}</small>` : !tBase() ? `<small>${r.nm} ${unid}</small>` : ""}</td><td class="num"><b>${brlMi(r.a)}</b></td><td class="num">${brlMi(r.p, mesesAnt(FXD.d), "fluxo")}</td><td class="num ${cls(r.v)}">${sgn(r.v)}</td><td class="num">${tot ? nf(r.a / tot * 100, 1) + "%" : "—"}</td><td class="num">${r.c + r.i ? nf(r.i / (r.c + r.i) * 100, 0) + "%" : "—"}</td><td class="num">${r.pn == null ? "—" : nf(r.pn, 0) + "%"}</td></tr>`; }).join("")}</tbody></table></div>
       ${rows.length > 30 ? `<button class="linkbtn" id="tmore" type="button">${ts.all ? "Mostrar só os 30 primeiros" : `Mostrar todos os ${rows.length}`}</button>` : ""}`;
     const lk = `<a href="${esc(TC.meta.url)}" target="_blank" rel="noopener">Matriz de Dados do Crédito Rural, Banco Central</a>`;
     const aviso = !BRv && sitUF?.situacao === "mantido" ? `<div class="aviso"><b>⚠ Dado anterior.</b> A consulta ao Banco Central para ${esc(UFN[ts.uf])} falhou na última atualização; o painel mostra o dado de ${ym(sitUF.ref)} até a próxima. <small>${esc(sitUF.motivo || "")}</small></div>`
@@ -2897,7 +2925,7 @@ function renderTerr() {
       <div class="grid2">${block(`Mapa · ${T_MET.find(x => x[0] === ts.met)[1].toLowerCase()}`, `${finN} · por ${nivN} · safra ${safraLbl(S0)}`, mapa,
           `${ts.met === "var" ? "Variação contra o mesmo ponto da safra anterior; cinza claro quando não há base de comparação." : ts.met === "pronaf" ? "Participação do Pronaf no valor de custeio e investimento do território." : "Faixas pelos quantis do valor contratado."} ${esc(MAPA.fonte || "Malha do IBGE, simplificada")}. ${lk}`)}
         <section class="block"><header><div class="eyebrow">Detalhe</div><h3>${BRv && tNivel() === "uf" ? "Estado" : "Território escolhido"}</h3></header>${det}${ts.sel && byK[ts.sel] ? `<details class="so-desk" style="margin-top:12px"><summary class="linkbtn">${BRv ? "Como navegar" : "Os níveis territoriais"}</summary>${tNiveisInfo()}</details>` : info}</section></div>
-      ${block(`${nivPl} por valor contratado`, `${finN} · safra ${safraLbl(S0)} de jul a ${mFim}, contra o mesmo período da anterior`, tab, `R$ milhões. Investimento = participação do investimento em custeio + investimento. Pronaf = participação do programa. ${lk}`)}
+      ${block(`${nivPl} por valor contratado`, `${finN} · safra ${safraLbl(S0)} de jul a ${mFim}, contra o mesmo período da anterior`, tab, `${rotBi(true)}. Investimento = participação do investimento em custeio + investimento. Pronaf = participação do programa. ${lk}`)}
       <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
         <p><b>Base.</b> Matriz de Dados do Crédito Rural (SICOR), tabelas de custeio e de investimento por município e produto, mensais, de todo o SFN, consultadas estado por estado. A comercialização e a industrialização são publicadas só por UF e ficam fora${cobF?.a ? `: na safra ${safraLbl(S0)} até ${mFim}, somam ${nf(cobF.a[2] + cobF.a[3], 0)}% do crédito rural ${emUF(gUF)} (microdados do SICOR, aba Safra)` : ""}. ${!BRv && TC.meta.sem_municipio_pct ? `${nf(TC.meta.sem_municipio_pct, 2)}% do valor ${emUF(ts.uf)} não tem município identificado.` : ""}</p>
         <p><b>Atualização.</b> A rotina do território roda às terças, um dia depois das demais bases. Estado cuja consulta falhar fica com o dado anterior, com aviso nesta aba e contorno tracejado no mapa do Brasil.</p>
@@ -2954,6 +2982,7 @@ function renderReneg() {
   const qs = (s) => [...new Set(idx.map(i => `${s}t${Math.floor(i / 3) + 1}`))];
   const parcial = cur && ib < ib0, perTxt = rns.per === "safra" ? "safra" : perNome;
   const janela = `${mesAno(ymDe(Sx, ia))} a ${mesAno(ymDe(Sx, ib))}`;
+  FXD = { d: Array.from({ length: ib - ia + 1 }, (_, k) => ymDe(Sx, ia + k).slice(0, 7)), tipo: "fluxo" }; $("#fxbar").innerHTML = fxBarra();   // dólar: meses do período escolhido
   const soma = (mes, set) => (mes || []).filter(r => set.has(r[0])).reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3], a[3] + r[4]], [0, 0, 0, 0]);
   const tot = (esc, bl, set) => soma(RN.serie[esc]?.[bl]?.mes, set);
   // bases com valor no período (SFN); padrão: a maior do período
@@ -2987,9 +3016,9 @@ function renderReneg() {
   const vr = temAnt && xa[0] ? (x[0] / xa[0] - 1) * 100 : null, part = E !== "sfn" && sf[0] ? x[0] / sf[0] * 100 : null;
   const pzA = xa[0] ? xa[3] / xa[0] : null;
   const kp = `<div class="kpis">
-    ${kpiBox("Valor renegociado", brlMi(x[0]).replace("R$ ", ""), "", vr == null ? (temAnt ? `sem renegociação nesta base em ${safraLbl(Sx - 1)}` : "") : `${arrow(vr)}${sgn(vr)} contra ${ptoAnt}`, "flat", part != null ? `${nf(part, 1)}% do SFN nesta base · ${perTxt} ${safraLbl(Sx)}` : `${perTxt} ${safraLbl(Sx)}`)}
+    ${kpiBox("Valor renegociado", brlMi(x[0]).replace(/^(?:R|US)\$ /, ""), "", vr == null ? (temAnt ? `sem renegociação nesta base em ${safraLbl(Sx - 1)}` : "") : `${arrow(vr)}${sgn(vr)} contra ${ptoAnt}`, "flat", part != null ? `${nf(part, 1)}% do SFN nesta base · ${perTxt} ${safraLbl(Sx)}` : `${perTxt} ${safraLbl(Sx)}`)}
     ${kpiBox("Contratos renegociados", nf(x[2], 0), "", xa[2] ? `${ptoAnt}: ${nf(xa[2], 0)}` : `${nf(x[1], 0)} operações novas geradas`, "flat", "contratos originais na lista do SICOR")}
-    ${kpiBox("Valor médio por operação nova", nf(x[0] / x[1] * 1000, 0), " mil", xa[1] ? `${ptoAnt}: R$ ${nf(xa[0] / xa[1] * 1000, 0)} mil` : "", "flat", "R$")}
+    ${kpiBox("Valor médio por operação nova", nf(fxv(x[0] / x[1] * 1000), 0), " " + UN.mil(), xa[1] ? `${ptoAnt}: ${MOE()} ${nf(fxv(xa[0] / xa[1] * 1000, mesesAnt(FXD.d), "fluxo"), 0)} ${UN.mil()}` : "", "flat", MOE())}
     ${kpiBox("Prazo médio", nf(x[3] / x[0], 2), " anos", pzA ? `${ptoAnt}: ${nf(pzA, 2)} anos` : "", "flat", "da emissão ao vencimento, ponderado pelo valor")}
   </div>`;
   // barras: os 12 meses da safra, com o mesmo mês da safra anterior ao lado; fora do período escolhido, esmaecidos
@@ -2997,8 +3026,9 @@ function renderReneg() {
   const cI = ehI && rowsI.length ? (rowsI[0].sistema === "sicoob" ? "#00AE9D" : rowsI[0].sistema === "sicredi" ? "#3FA110" : null) : null;
   const A = mm(), cA = ehI ? (cI || (SI.esc?.cor) || css("--grafite")) : rCor(rns.esc) === "#2B2F33" ? css("--grafite") : rCor(rns.esc), ult = cur ? kR : 11;
   const pts = []; for (let i = 0; i < 12; i++) { const a = A[ymDe(Sx, i)], b = A[ymDe(Sx - 1, i)];
-    pts.push({ eixo: MES[i], lbl: mesAno(ymDe(Sx, i)), v: i <= ult ? (a ? a[1] : 0) : null, n: a ? a[2] : 0, a: temAnt ? (b ? b[1] : 0) : null, na: b ? b[2] : 0, lblA: mesAno(ymDe(Sx - 1, i)), fora: i < ia || i > ib0 }); }
-  const mes = colunas(pts, { fmt: v => v >= 1000 ? nf(v / 1000, 0) + " bi" : nf(v, 0), tip: p => `${brlMi(p.v)} · ${nf(p.n, 0)} operações`, label: "Valor renegociado por mês", c: cA });
+    const cvM = (v, d) => v == null ? null : fxv(v, d.slice(0, 7), "fluxo") ?? 0;     // dólar: PTAX média de cada mês
+    pts.push({ eixo: MES[i], lbl: mesAno(ymDe(Sx, i)), v: i <= ult ? cvM(a ? a[1] : 0, ymDe(Sx, i)) : null, n: a ? a[2] : 0, a: temAnt ? cvM(b ? b[1] : 0, ymDe(Sx - 1, i)) : null, na: b ? b[2] : 0, lblA: mesAno(ymDe(Sx - 1, i)), fora: i < ia || i > ib0 }); }
+  const mes = colunas(pts, { fmt: v => v >= 1000 ? nf(v / 1000, 0) + " " + UN.bi() : nf(v, 0), tip: p => `${brlMiN(p.v)} · ${nf(p.n, 0)} operações`, label: "Valor renegociado por mês", c: cA });
   // peso da renegociação sobre as contratações do mês (fluxo contra fluxo, mesmo recorte; as renegociações não entram nas contratações do SICOR)
   const okS = garanteUF("safra", D, !ehI && ufDe(rns.esc) && ufDe(rns.esc) !== "MG" ? ufDe(rns.esc) : null, fundeSafraUF) === true && (!ehI || siS !== "carregando");
   const contr = {};
@@ -3047,20 +3077,20 @@ function renderReneg() {
     const i0 = rI.length ? listaUnica(rI, () => INSTG, r => dI(r, mesesA)[0])[0] : null;
     fx = faixaInst({ i: i0, contra: nmR, falta: !rI.length ? `sem renegociação de dívida rural no SICOR desde ${mesAno(RN.meta.desde.slice(0, 7))}` : !d[0] ? `sem renegociação ${rns.bl === "todas" ? "" : "nesta base legal "}em ${janela}` : "",
       meta: membro || rns.esc === "sfn" ? "" : `Fora do recorte ${nE}: participação calculada sobre o SFN.`, kpis: `<div class="kpis">
-      ${kpiBox("Valor renegociado", brlMi(d[0]).replace("R$ ", ""), "", vI == null ? (temAnt ? `sem renegociação em ${safraLbl(Sx - 1)}` : "") : `${arrow(vI)}${sgn(vI)} contra ${ptoAnt}`, "flat", `${perTxt} ${safraLbl(Sx)} · SICOR`)}
+      ${kpiBox("Valor renegociado", brlMi(d[0]).replace(/^(?:R|US)\$ /, ""), "", vI == null ? (temAnt ? `sem renegociação em ${safraLbl(Sx - 1)}` : "") : `${arrow(vI)}${sgn(vI)} contra ${ptoAnt}`, "flat", `${perTxt} ${safraLbl(Sx)} · SICOR`)}
       ${kpiBox(membro ? `Participação em ${nE}` : "Participação no SFN", nf(d[0] / (membro ? x[0] : sf[0]) * 100, 1), "%", membro && sf[0] ? `${nf(d[0] / sf[0] * 100, 2)}% do SFN` : "", "flat", esc(rnBase(rns.bl)))}
-      ${kpiBox("Operações novas", nf(d[1], 0), "", d[1] ? `R$ ${nf(d[0] / d[1] * 1000, 0)} mil por operação` : "", "flat", "geradas pela renegociação")}
+      ${kpiBox("Operações novas", nf(d[1], 0), "", d[1] ? `${MOE()} ${nf(fxv(d[0] / d[1] * 1000), 0)} ${UN.mil()} por operação` : "", "flat", "geradas pela renegociação")}
       ${kpiBox("Prazo médio", d[0] && d[2] ? nf(d[2] / d[0], 1) : "—", d[0] && d[2] ? " anos" : "", "", "flat", "da emissão ao vencimento, ponderado pelo valor")}
       ${kpiBox(membro || rns.esc === "sfn" ? "Posição no recorte" : "Posição contra o recorte", pos == null ? "—" : `${pos}ª`, "", pos == null ? "" : `entre ${vals.length + 1} instituições`, "flat", "pelo valor renegociado no período")}
     </div>` });
   }
   const verRN = `<div class="frow" style="margin-bottom:10px"><div class="fgroup"><span class="flabel">Ver por</span><div class="seg"><button type="button" data-rnver="cong" aria-pressed="${rns.ver === "cong"}">Conglomerado</button><button type="button" data-rnver="inst" aria-pressed="${rns.ver !== "cong"}">Instituição (CNPJ)</button></div></div></div>`;
   const tab = `${verRN}<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${rns.ver === "cong" ? "Conglomerado ou instituição" : "Instituição"}</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Operações</th><th class="num">% de ${esc(nmR)}</th><th class="num">Valor médio</th><th class="num">Prazo médio</th></tr></thead><tbody>
-    ${pinaLinha(lst, shown, r => r.i.grupo ? r.i.cong === INSTG : idRN(r.i) === INSTG, (r, k, cl) => `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${k + 1}</td><td>${r.i.grupo ? `<b>${esc(r.i.curto)}</b><small title="${esc(r.i.nome)}">${esc(r.i.nome.length > 80 ? r.i.nome.slice(0, 78) + "…" : r.i.nome)}</small>` : `${esc(nomeI(r.i))}${r.i.uf ? `<small>${esc(r.i.uf)}</small>` : ""}`}</td><td class="num"><b>${brlMi(r.d[0])}</b></td>${temAnt ? `<td class="num">${r.a[0] ? brlMi(r.a[0]) : "—"}</td>` : ""}<td class="num">${nf(r.d[1], 0)}</td><td class="num">${nf(r.d[0] / xR[0] * 100, 1)}%</td><td class="num">R$ ${nf(r.d[0] / r.d[1] * 1000, 0)} mil</td><td class="num">${r.d[2] ? nf(r.d[2] / r.d[0], 1) + " anos" : "—"}</td></tr>`)}</tbody></table></div>
+    ${pinaLinha(lst, shown, r => r.i.grupo ? r.i.cong === INSTG : idRN(r.i) === INSTG, (r, k, cl) => `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${k + 1}</td><td>${r.i.grupo ? `<b>${esc(r.i.curto)}</b><small title="${esc(r.i.nome)}">${esc(r.i.nome.length > 80 ? r.i.nome.slice(0, 78) + "…" : r.i.nome)}</small>` : `${esc(nomeI(r.i))}${r.i.uf ? `<small>${esc(r.i.uf)}</small>` : ""}`}</td><td class="num"><b>${brlMi(r.d[0])}</b></td>${temAnt ? `<td class="num">${r.a[0] ? brlMi(r.a[0], mesesAnt(FXD.d), "fluxo") : "—"}</td>` : ""}<td class="num">${nf(r.d[1], 0)}</td><td class="num">${nf(r.d[0] / xR[0] * 100, 1)}%</td><td class="num">${MOE()} ${nf(fxv(r.d[0] / r.d[1] * 1000), 0)} ${UN.mil()}</td><td class="num">${r.d[2] ? nf(r.d[2] / r.d[0], 1) + " anos" : "—"}</td></tr>`)}</tbody></table></div>
     ${lst.length > 25 ? `<button class="linkbtn" id="rnmore" type="button">${rns.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${lst.length}`}</button>` : ""}`;
   // bases legais do recorte no período
   const bt = RN.bases.map(b => ({ b, s: tot(E, b.cod, mesesA), a: tot(E, b.cod, mesesB), f: tot("sfn", b.cod, mesesA) })).filter(r => r.s[0] > 0).sort((p, q) => q.s[0] - p.s[0]);
-  const tabB = `<div class="tbl-wrap"><table><thead><tr><th>Base legal</th><th>Ativa em</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Contratos</th><th class="num">Prazo</th>${E !== "sfn" ? '<th class="num">% do SFN</th>' : ""}</tr></thead><tbody>${bt.map(({ b, s, a, f }) => `<tr${b.cod === rns.bl ? ' class="selp"' : ""}><td><b>${esc(b.cod)}</b><small title="${esc((b.oficial || []).join(" | "))}">${esc(rnCods(b))} no SICOR${b.nota ? " · " + esc(b.nota) : ""}</small></td><td>${mesAno(b.ini)}${b.fim !== b.ini ? " a " + mesAno(b.fim) : ""}</td><td class="num">${brlMi(s[0])}</td>${temAnt ? `<td class="num">${a[0] ? brlMi(a[0]) : "—"}</td>` : ""}<td class="num">${nf(s[2], 0)}</td><td class="num">${nf(s[3] / s[0], 1)} anos</td>${E !== "sfn" ? `<td class="num">${f[0] ? nf(s[0] / f[0] * 100, ehI ? 2 : 1) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const tabB = `<div class="tbl-wrap"><table><thead><tr><th>Base legal</th><th>Ativa em</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Contratos</th><th class="num">Prazo</th>${E !== "sfn" ? '<th class="num">% do SFN</th>' : ""}</tr></thead><tbody>${bt.map(({ b, s, a, f }) => `<tr${b.cod === rns.bl ? ' class="selp"' : ""}><td><b>${esc(b.cod)}</b><small title="${esc((b.oficial || []).join(" | "))}">${esc(rnCods(b))} no SICOR${b.nota ? " · " + esc(b.nota) : ""}</small></td><td>${mesAno(b.ini)}${b.fim !== b.ini ? " a " + mesAno(b.fim) : ""}</td><td class="num">${brlMi(s[0])}</td>${temAnt ? `<td class="num">${a[0] ? brlMi(a[0], mesesAnt(FXD.d), "fluxo") : "—"}</td>` : ""}<td class="num">${nf(s[2], 0)}</td><td class="num">${nf(s[3] / s[0], 1)} anos</td>${E !== "sfn" ? `<td class="num">${f[0] ? nf(s[0] / f[0] * 100, ehI ? 2 : 1) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   const perSub = `${perTxt} ${safraLbl(Sx)} · ${janela}`;
   $("#view").innerHTML = `${head}${fx}${avisoI}${ehI ? `<div class="eyebrow inst-sec">Análise completa · ${esc(nmE)} · ${esc(rnBase(rns.bl))}</div>` : ""}${kp}
     <div class="grid2">${block("Valor renegociado por mês", `${esc(nmE)} · ${esc(rnBase(rns.bl))} · safra ${safraLbl(Sx)}${temAnt ? ` (cinza: ${safraLbl(Sx - 1)})` : ""}`, mes, `Valor nominal das operações novas, pela data de emissão, nos meses da safra (jul a jun). ${rns.per !== "safra" ? "Meses fora do período escolhido aparecem esmaecidos. " : ""}${lk}`)}
@@ -3069,7 +3099,7 @@ function renderReneg() {
       ${block("Onde está a renegociação", `UF da operação nova · ${perSub}`, mapa, `Participação de cada estado no valor renegociado de ${esc(nmE)}.${quebraQ ? " Estado, programa e origem vêm por trimestre da safra; no trimestre em curso, até a data dos microdados." : ""} ${lk}`)}
       ${block("Bases legais de renegociação", `${esc(nmE)} · ${perSub}`, tabB, `Bases com ao menos R$ 100 milhões no SFN desde ${mesAno(RN.meta.desde.slice(0, 7))}; as demais (${(RN.outras || []).length} códigos) estão listadas no método, no fim da aba. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Norma de cada código pela <a href="${esc(RN.url_bases || "https://www.bcb.gov.br/htms/sicor/Base_Legal_Renegociacao.csv")}" target="_blank" rel="noopener">tabela de bases legais do SICOR</a>, Banco Central. ${lk}`)}</div>
     ${block("Perfil", `${esc(nmE)} · ${esc(rnBase(rns.bl))} · ${perSub}`, perfil, `Programa: Pronaf (código 0001), Pronamp (0050) e demais, na operação nova. Origem: a operação original pela lista de renegociações; "renegociação anterior" é dívida que já tinha sido renegociada (a base legal anterior aparece no nome). ${lk}`)}
-    ${block(`Instituições · ${esc(nmR)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `R$ milhões. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro. ${lk}`)}
+    ${block(`Instituições · ${esc(nmR)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `${rotBi(true)}. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro. ${lk}`)}
     <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
       <p><b>Base.</b> Microdados do SICOR, Banco Central: tabela de operações de renegociação (as operações novas, com instituição, UF, programa, emissão e vencimento) e lista de renegociações (cada contrato original, com o valor renegociado e a base legal). Operações emitidas desde ${mesAno(RN.meta.desde.slice(0, 7))}, até ${dmy(ref)}. Os microdados chegam com duas a três semanas de atraso; números divulgados pelo BC em nota à imprensa podem ir além desta data.</p>
       <p><b>Safra e período.</b> Safra de julho a junho, pela data de emissão da operação nova. Trimestres: jul–set, out–dez, jan–mar e abr–jun; semestres: jul–dez e jan–jun. A comparação é sempre com o mesmo período da safra anterior; na safra corrente, até o mesmo mês dos microdados.</p>
@@ -3134,12 +3164,12 @@ function renderRuralSFN() {
     const S0 = D.meta.safra_atual, cpS = D.comp[String(S0)].sfn[vr.geo], saf = sum4(cpS.a), safP = sum4(cpS.p);
     const fR = `${ym(R.scr.ref)} · ${gN} · SCR.data${tagNovo(R.meta.novo_desde.scr)}`;
     const kp = `<div class="kpis">
-      ${kpiBox("Carteira rural", nf(rG.l?.cart, 0), " bi", `${arrow(rG.g)}${sgn(rG.g)} em 12 meses`, "flat", fR)}
-      ${kpiBox("Cooperativas no rural", nf(rC.l && rG.l ? rC.l.cart / rG.l.cart * 100 : null, 1), "%", rC.y && rG.y ? `${sgn(rC.l.cart / rG.l.cart * 100 - rC.y.cart / rG.y.cart * 100, 1, " p.p.")} em 12 meses` : "", "flat", `carteira ${biCart(rC.l?.cart)} · ${sgn(rC.g)} em 12m`)}
+      ${kpiBox("Carteira rural", ...vU(rG.l?.cart * 1000, rG.l?.d, "saldo", 0), `${arrow(rG.g)}${sgn(rG.g)} em 12 meses`, "flat", fR)}
+      ${kpiBox("Cooperativas no rural", nf(rC.l && rG.l ? rC.l.cart / rG.l.cart * 100 : null, 1), "%", rC.y && rG.y ? `${sgn(rC.l.cart / rG.l.cart * 100 - rC.y.cart / rG.y.cart * 100, 1, " p.p.")} em 12 meses` : "", "flat", `carteira ${biCart(rC.l?.cart, rC.l?.d, "saldo")} · ${sgn(rC.g)} em 12m`)}
       ${kpiBox("Inadimplência rural · SFN", nf(rG.l?.inad, 2), "%", rG.y ? `${arrow(rG.l.inad - rG.y.inad)}${sgn(rG.l.inad - rG.y.inad, 2, " p.p.")} em 12 meses` : "", rG.y && rG.l.inad > rG.y.inad ? "down" : "up", `coop. ${nf(rC.l?.inad, 2)}% · bancos ${nf(rB.l?.inad, 2)}% · SCR.data`)}
       ${kpiBox("Atraso de 15 a 90 dias · rural", nf(rG.l?.a15, 2), "%", rG.y ? `${arrow(rG.l.a15 - rG.y.a15)}${sgn(rG.l.a15 - rG.y.a15, 2, " p.p.")} em 12 meses` : "", rG.y && rG.l.a15 > rG.y.a15 ? "down" : "up", `coop. ${nf(rC.l?.a15, 2)}% · bancos ${nf(rB.l?.a15, 2)}% · SCR.data`)}
-      ${kpiBox("Concessões rurais · 12 meses", nf(cR ? cR.s / 1e3 : null, 0), " bi", `${arrow(cRg)}${sgn(cRg)} sobre os 12 meses anteriores`, cls(cRg), `${ym(C.meta.refs.sgs)} · Brasil · SGS 20701 + 20689${tagNovo(C.meta.novo_desde.sgs)}`)}
-      ${kpiBox(`Safra ${safraLbl(S0)} contratada`, nf(saf / 1000, 1), " bi", `${arrow(pct(saf, safP))}${sgn(pct(saf, safP))} contra o mesmo ponto`, cls(pct(saf, safP)), `${gN} · até ${dmy(D.meta.ref)} · SICOR`)}
+      ${kpiBox("Concessões rurais · 12 meses", ...vU(cR ? cR.s : null, janelaM(C.meta.refs.sgs, 12), "fluxo", 0), `${arrow(cRg)}${sgn(cRg)} sobre os 12 meses anteriores`, cls(cRg), `${ym(C.meta.refs.sgs)} · Brasil · SGS 20701 + 20689${tagNovo(C.meta.novo_desde.sgs)}`)}
+      ${kpiBox(`Safra ${safraLbl(S0)} contratada`, ...vU(saf, janSafra(S0).filter(m => m <= D.meta.ref.slice(0, 7)), "fluxo", 1), `${arrow(pct(saf, safP))}${sgn(pct(saf, safP))} contra o mesmo ponto`, cls(pct(saf, safP)), `${gN} · até ${dmy(D.meta.ref)} · SICOR`)}
     </div>`;
     const SEG2 = [["sfn", "SFN"], ["bancos", "Bancos"], ["coop", "Cooperativas"]];
     const ctrl = `<div class="rank-tools"><div class="fgroup"><span class="flabel">Local do tomador</span><div class="seg">${[["BR", "Brasil"], ["MG", "Minas Gerais"]].map(([k, n]) => `<button type="button" data-rgeo2="${k}" aria-pressed="${vr.geo === k}">${n}</button>`).join("")}</div></div>
@@ -3151,7 +3181,7 @@ function renderRuralSFN() {
     const cartL = SEG2.map(([id, n]) => ({ name: n, pts: idx(s[id]?.[vr.corte]), c: segCor[id], w: id === vr.seg ? 3 : 1.6 }));
     const RF = R.scr.rural_fin?.[vr.geo] || {};
     const finRows = FINR.map(([k, n]) => { const cell = (seg) => { const a = RF[seg]?.[k], l = lastP(a), y = l ? at12(a, l.d) : null, gg = l && y ? (l.cart / y.cart - 1) * 100 : null;
-        return l ? `<td class="num">${biCart(l.cart)}<small class="${cls(gg)}">${sgn(gg)} em 12m</small></td><td class="num"><b>${nf(l.inad, 2)}%</b><small>${y ? "antes: " + nf(y.inad, 2) + "%" : ""}</small></td>` : `<td class="num">—</td><td class="num">—</td>`; };
+        return l ? `<td class="num">${biCart(l.cart, l.d)}<small class="${cls(gg)}">${sgn(gg)} em 12m</small></td><td class="num"><b>${nf(l.inad, 2)}%</b><small>${y ? "antes: " + nf(y.inad, 2) + "%" : ""}</small></td>` : `<td class="num">—</td><td class="num">—</td>`; };
       return `<tr><td>${n}</td>${cell("sfn")}${cell("coop")}${cell("bancos")}</tr>`; }).join("");
     const yoyL = [{ name: "Total", pts: yoy, c: cor("#2B2F33"), w: 3 }].concat([["20701", "PF", "#5A6B8C"], ["20689", "PJ", "#C08A2E"]].map(([c, n, co]) => ({ name: n, pts: (sg[c]?.r12 || []).map(x => ({ d: x.d, v: x.yoy12 })), c: co, w: 1.8 })));
     const menL = [["20701", "PF", "#5A6B8C"], ["20689", "PJ", "#C08A2E"]].map(([c, n, co]) => ({ name: n, pts: (sg[c]?.p || []).slice(-24).map(x => ({ d: x.d, v: x.v / 1000 })), c: co, w: 2 }));
@@ -3167,7 +3197,7 @@ function renderRuralSFN() {
       <div class="grid2">${block(`Carteira rural por segmento · ${gN}`, `Índice, ${ym(s.sfn?.[vr.corte]?.[0]?.d || R.scr.ref)} = 100 · ${cN}`, tsChart(cartL, { fmt: v => nf(v, 0), label: "Carteira rural indexada" }), `UF do tomador · ${linkR("scr")}`)}
         ${block("Inadimplência rural · SGS", "% da carteira, recursos direcionados · Brasil", tsChart(sgsL, { unit: "%", fmt: v => nf(v, 1), label: "Inadimplência rural SGS" }), `SGS 21148, 21146, 21147 e 21136 · ${lS}`)}</div>
       <div class="grid2">${block("Ritmo das concessões rurais", "Acumulado em 12 meses, variação sobre os 12 meses anteriores (% nominal) · Brasil", tsChart(yoyL, { unit: "%", fmt: v => nf(v, 1), label: "Concessões rurais 12 meses" }), `SGS 20701 (PF) e 20689 (PJ), recursos direcionados. Total = soma das duas. ${lS}`)}
-        ${block("Concessões rurais mensais", "R$ bilhões por mês · Brasil", tsChart(menL, { fmt: v => nf(v, 1), label: "Concessões rurais mensais" }), `SGS 20701 e 20689 · ${lS}`)}</div>`;
+        ${block("Concessões rurais mensais", `${rotBi(false)} por mês · Brasil`, tsChart(fxSer(menL, "fluxo"), { fmt: v => nf(v, 1), label: "Concessões rurais mensais" }), `SGS 20701 e 20689 · ${lS}`)}</div>`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
@@ -3208,7 +3238,7 @@ function qRes() {
 const qComRes = (o, id) => { const r = qRes().get(id); return [o ? { ...o, res: r?.v ?? null } : null, { res: r?.p ?? null }]; };
 const qT12 = () => { const t = P.meta.ref; return P.meta.trimestres.includes(backM(t, 12)) ? backM(t, 12) : null; };
 function qDelta(id, unid, a, b) { const v = a?.[id], w = b?.[id]; if (v == null || w == null) return null; return unid === "val" || unid === "res" ? (w > 0 ? (v / w - 1) * 100 : null) : v - w; }
-function qFmtV(id, unid, v) { if (v == null) return "—"; if (id === "lucro" || unid === "res") return brlMi(v); if (unid === "val") return biCart(v); return nf(v, Math.abs(v) >= 100 ? 0 : id === "roa" ? 2 : 1) + "%"; }
+function qFmtV(id, unid, v) { if (v == null) return "—"; if (id === "lucro" || unid === "res") return brlMi(v, qJanela().map(i => qMeses()[i]).filter(Boolean), "fluxo"); if (unid === "val") return biCart(v); return nf(v, Math.abs(v) >= 100 ? 0 : id === "roa" ? 2 : 1) + "%"; }
 function qCell(id, unid, melhor, a, b, B, B12) {
   const v = a?.[id], d = qDelta(id, unid, a, b);
   let cmp = "";
@@ -3343,6 +3373,7 @@ function renderFontes() {
     ["SCR.data", "Visão geral do SFN; Crédito rural no SFN; Consignado; Recuperação e perda", "Carteira ativa, atraso de 15 a 90 dias, inadimplência > 90 dias e ativo problemático por segmento, UF do tomador, cliente, modalidade, porte da empresa, faixa de renda e ocupação da PF", "Mensal", "~60 dias", ym(R.scr.ref), R.scr.url],
     ["SGS — séries temporais", "Visão geral do SFN; Crédito rural no SFN", "Saldo e concessões do SFN, por PF/PJ e modalidade; inadimplência rural", "Mensal", "~30 dias", ym(C.meta.refs.sgs), "https://www3.bcb.gov.br/sgspub/"],
     ["SICOR — Matriz por município (API Olinda)", "Crédito rural por território", "Custeio e investimento por município e produto, todo o SFN, sem corte por instituição", "Mensal, com o SICOR", "~1 mês", T ? ym(T.meta.ref) : "carregue a aba", "https://olinda.bcb.gov.br/olinda/servico/SICOR/versao/v2/aplicacao#!/recursos"],
+    ["PTAX — câmbio", "Chave R$ / US$ (todas as abas)", "Cotação de venda do dólar; fim e média de cada mês, conferida com o SGS 3698", "Diária", "1 dia", FX ? dmy(FX.meta.ref) : "escolha US$ no topo", "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes"],
     ["Focus — expectativas de mercado", "Expectativas de mercado", "Mediana das expectativas anuais de IPCA, PIB, câmbio e Selic", "Semanal", "segunda-feira", F ? dmy(F.meta.ref) : "carregue a aba", "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/aplicacao#!/recursos/ExpectativasMercadoAnuais"],
     ["Balancetes Cosif", "Perfil da carteira; Carteira rural / estoque; Resultados; Recuperação e perda; Posicionamento; Ficha", "Contas patrimoniais e de resultado por cooperativa (doc. 4010) e conglomerado prudencial (doc. 4060)", "Mensal", "~4 meses", ym(C.meta.refs.cosif), C.meta.url_cosif],
     ["IF.data", "Quadro de indicadores; Qualidade e risco; Recuperação e perda; Posicionamento; Rankings; Ficha; Visão geral do SFN (Basileia)", "Carteira, inadimplência, ativos problemáticos, perda esperada, Basileia, lucro e DRE por instituição", "Trimestral", "~3 meses", ym(P.meta.ref), P.meta.url_ifd],
@@ -3361,7 +3392,7 @@ function renderFontes() {
     ["Data e fonte", "Todo número leva a data de referência e a fonte, com link. Dado novo nos últimos 7 dias recebe o selo “novo”."],
     ["Nomes", "Cooperativas Sicoob aparecem com o número do sistema (ex.: 3047 Credicope), pela lista oficial do Sicoob cruzada com o BC. Demais, pelo nome da razão social. Razão social completa aparece como detalhe."],
     ["Incorporações", "Operações e saldos de instituição incorporada entram na incorporadora em todo o histórico, para comparar bases iguais. Fonte: quadro de alterações societárias do BC; para casos recentes, atos das próprias cooperativas."],
-    ["Atualização", "Rotina automática toda segunda-feira, às 4h22 (GitHub Actions): confere a data de cada base e atualiza só o que mudou. Cada arquivo passa por checagens de consistência antes de ser publicado; se falhar, o painel mantém o último dado válido."],
+    ["Atualização", "Rotina automática diária (GitHub Actions): rodada completa às segundas, às 4h22; nos demais dias, às 5h, checagem leve, que só refaz a base com data nova ou com balancete republicado pelo BC; território às terças. Atualiza só o que mudou. Cada arquivo passa por checagens de consistência antes de ser publicado; se falhar, o painel mantém o último dado válido."],
     ["Publicação", "GitHub Pages, aberto e sem login. Código, scripts e histórico de cada versão dos dados no repositório público do painel."]];
   $("#view").innerHTML = `<div><div class="eyebrow">Referência</div><h2>Fontes e metodologia</h2><p class="lede">Todas as bases são públicas e do Banco Central, salvo a lista de cooperativas do Sicoob. Nada interno de cooperativas ou centrais entra no painel.</p></div>
     ${block("Bases", "Data de referência atual de cada uma", `<div class="tbl-wrap"><table><thead><tr><th>Base</th><th>Abas</th><th>Conteúdo</th><th>Frequência</th><th>Defasagem</th><th>Referência</th></tr></thead><tbody>${B.map(([n, a, c, f, d, r, u]) => `<tr><td><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a></td><td><small>${esc(a)}</small></td><td>${esc(c)}</td><td>${esc(f)}</td><td>${esc(d)}</td><td class="num">${esc(r)}</td></tr>`).join("")}</tbody></table></div>`)}
@@ -3636,6 +3667,7 @@ function rcCusto(e) {
 let BX = null, BXerr = "", carregandoBX = false;
 function carregaBX() { if (carregandoBX) return; carregandoBX = true; carregar("baixas").then(d => { BX = d; render(); }).catch(e => { BXerr = e.message; render(); }); }
 const rcSemAnt = (s) => s.slice(5) === "06" ? `${+s.slice(0, 4) - 1}-12` : `${s.slice(0, 4)}-06`;
+const semIso = (s) => mesesSem(`${s.slice(5) === "06" ? 1 : 2}S${s.slice(2, 4)}`);     // "2026-06" -> jan a jun/26
 const rcSemLbl = (s) => `${s.slice(5) === "06" ? "1º sem" : "2º sem"}/${s.slice(2, 4)}`;
 function rcPerdaInst(i, s, bx, q) {         // i: instituição da posição (IF.data); bx: baixas.json; q: resultados (para a recuperação)
   const b = bx?.s?.[s]; if (!b) return null;
@@ -3667,12 +3699,12 @@ function rcPerda(e) {
   const ant = L.find(x => x.s === rcSemAnt(ult.s));
   const fonteB = `<a href="${esc(BX.meta.url)}" target="_blank" rel="noopener">notas explicativas, Central de Demonstrações Financeiras do SFN</a>`;
   const kp = `<div class="kpis">
-    ${kpiBox(`Baixas para prejuízo · ${rcSemLbl(ult.s)}`, brlMi(ult.b).replace("R$ ", ""), "", `${ult.n} de ${ult.tot} instituições · ${nf(ult.cob, 0)}% da carteira`, "flat", `soma das notas explicativas${tagNovo(BX.meta.novo_desde)}`)}
+    ${kpiBox(`Baixas para prejuízo · ${rcSemLbl(ult.s)}`, brlMi(ult.b, semIso(ult.s), "fluxo").replace(/^(?:R|US)\$ /, ""), "", `${ult.n} de ${ult.tot} instituições · ${nf(ult.cob, 0)}% da carteira`, "flat", `soma das notas explicativas${tagNovo(BX.meta.novo_desde)}`)}
     ${kpiBox("Taxa de baixa", nf(ult.taxa, 2), "%", ant?.taxa != null ? `${sgn(ult.taxa - ant.taxa, 2, " p.p.")} contra o ${rcSemLbl(ant.s)}` : "", ant?.taxa != null && ult.taxa > ant.taxa + 0.05 ? "down" : ant?.taxa != null && ult.taxa < ant.taxa - 0.05 ? "up" : "flat", "baixas do semestre, anualizadas, / carteira média")}
     ${kpiBox("Formação de inadimplência", ult.form == null ? "—" : nf(ult.form, 2), ult.form == null ? "" : "%", ult.form == null ? "sem o semestre anterior no IF.data" : (ant?.form != null ? `${sgn(ult.form - ant.form, 2, " p.p.")} contra o ${rcSemLbl(ant.s)}` : ""), ant?.form != null && ult.form > ant.form + 0.05 ? "down" : ant?.form != null && ult.form < ant.form - 0.05 ? "up" : "flat", "(variação do vencido > 90 + baixas) / carteira no início do semestre")}
     ${kpiBox("Recuperação sobre baixas", ult.recb == null ? "—" : nf(ult.recb, 1), ult.recb == null ? "" : "%", "recuperação do semestre (conta 7192) / baixas do semestre", "flat", "balancetes Cosif e notas")}
   </div>`;
-  const rowsS = L.filter(x => x.n > 0).map(x => `<tr${x.s === ult.s ? ' style="background:var(--panel)"' : ""}><td>${rcSemLbl(x.s)}</td><td class="num">${brlMi(x.b)}</td><td class="num"><b>${x.taxa == null ? "—" : nf(x.taxa, 2) + "%"}</b></td><td class="num">${x.form == null ? "—" : nf(x.form, 2) + "%"}</td><td class="num">${x.recb == null ? "—" : nf(x.recb, 1) + "%"}</td><td class="num">${x.n} de ${x.tot}</td><td class="num">${nf(x.cob, 0)}%</td></tr>`).join("");
+  const rowsS = L.filter(x => x.n > 0).map(x => `<tr${x.s === ult.s ? ' style="background:var(--panel)"' : ""}><td>${rcSemLbl(x.s)}</td><td class="num">${brlMi(x.b, semIso(x.s), "fluxo")}</td><td class="num"><b>${x.taxa == null ? "—" : nf(x.taxa, 2) + "%"}</b></td><td class="num">${x.form == null ? "—" : nf(x.form, 2) + "%"}</td><td class="num">${x.recb == null ? "—" : nf(x.recb, 1) + "%"}</td><td class="num">${x.n} de ${x.tot}</td><td class="num">${nf(x.cob, 0)}%</td></tr>`).join("");
   const tabS = `<div class="tbl-wrap"><table><thead><tr><th>Semestre</th><th class="num">Baixas</th><th class="num">Taxa de baixa</th><th class="num">Formação de inad.</th><th class="num">Recup. / baixas</th><th class="num">Instituições</th><th class="num">Carteira coberta</th></tr></thead><tbody>${rowsS}</tbody></table></div>`;
   // instituições do escopo no último semestre: formação de inadimplência e taxa de baixa
   const lista = memb.map(i => ({ i, x: rcPerdaInst(i, ult.s, bxI.get(i.id), qI.get(i.id)) })).filter(o => o.x)
@@ -3681,11 +3713,11 @@ function rcPerda(e) {
   const shown = rcs.allB ? lista : lista.slice(0, 25), nome = (i) => i.curto || i.nome;
   const fonteI = (o, s = ult.s) => { const p = o.x.p; const url = p.url || BX.meta.url_pdf.replace(/\{am\}/g, (p.de || s).replace("-", "")).replace(/\{doc\}/g, p.doc || 9010).replace(/\{cnpj\}/g, p.c || o.i.id);
     return `<a href="${esc(url)}" target="_blank" rel="noopener">PDF${p.pag ? ", p. " + p.pag : ""}</a>${p.deriv ? "<small>exercício menos o 1º semestre</small>" : ""}${p.de ? `<small>comparativo de ${rcSemLbl(p.de)}</small>` : ""}`; };
-  const rowsI = pinaLinha(lista, shown, o => o.i.id === INSTG, (o, k, c) => `<tr${c ? ` class="${c}"` : ""}><td style="white-space:nowrap"><span class="dot" style="background:${rcCorI(o.i)}"></span>${linkFicha(o.i.id, esc(nome(o.i)))}${c.includes("pino") ? `<span class="tag">${k + 1}ª</span>` : ""}</td><td class="num">${brlMi(o.x.b)}</td><td class="num">${o.x.n0 != null && o.x.n1 != null ? brlMi(o.x.n1 - o.x.n0) : "—"}</td><td class="num"><b>${o.form == null ? "—" : nf(o.form, 2) + "%"}</b></td><td class="num">${nf(o.taxa, 2)}%</td><td class="num">${o.recb == null ? "—" : nf(o.recb, 1) + "%"}</td><td>${fonteI(o)}</td></tr>`);
+  const rowsI = pinaLinha(lista, shown, o => o.i.id === INSTG, (o, k, c) => `<tr${c ? ` class="${c}"` : ""}><td style="white-space:nowrap"><span class="dot" style="background:${rcCorI(o.i)}"></span>${linkFicha(o.i.id, esc(nome(o.i)))}${c.includes("pino") ? `<span class="tag">${k + 1}ª</span>` : ""}</td><td class="num">${brlMi(o.x.b, semIso(o.s || ult.s), "fluxo")}</td><td class="num">${o.x.n0 != null && o.x.n1 != null ? brlMi(o.x.n1 - o.x.n0, o.s || ult.s, "saldo") : "—"}</td><td class="num"><b>${o.form == null ? "—" : nf(o.form, 2) + "%"}</b></td><td class="num">${nf(o.taxa, 2)}%</td><td class="num">${o.recb == null ? "—" : nf(o.recb, 1) + "%"}</td><td>${fonteI(o)}</td></tr>`);
   // instituição escolhida no filtro: todos os semestres com baixa lida
   const piB = INSTG ? P.inst.find(i => i.id === INSTG) : null, LI = piB ? S.map(s => ({ s, x: rcPerdaInst(piB, s, bxI.get(INSTG), qI.get(INSTG)) })).filter(o => o.x) : [];
   const tabI = !INSTG ? "" : LI.length ? `<div class="eyebrow" style="margin:10px 0 2px">${esc(piB.curto)}</div><div class="tbl-wrap"><table><thead><tr><th>Semestre</th><th class="num">Baixas</th><th class="num">Taxa de baixa</th><th class="num">Formação de inad.</th><th class="num">Recup. / baixas</th><th>Fonte</th></tr></thead><tbody>${LI.map(o => { const f = o.x.n0 != null && o.x.n1 != null && o.x.c0 ? (o.x.n1 - o.x.n0 + o.x.b) / o.x.c0 * 100 : null, r = o.x.rec != null && o.x.b > 0 ? o.x.rec / o.x.b * 100 : null;
-      return `<tr class="selp"><td>${rcSemLbl(o.s)}</td><td class="num">${brlMi(o.x.b)}</td><td class="num">${nf(o.x.b / o.x.cm * 200, 2)}%</td><td class="num">${f == null ? "—" : nf(f, 2) + "%"}</td><td class="num">${r == null ? "—" : nf(r, 1) + "%"}</td><td>${fonteI({ i: piB, x: o.x }, o.s)}</td></tr>`; }).join("")}</tbody></table></div>`
+      return `<tr class="selp"><td>${rcSemLbl(o.s)}</td><td class="num">${brlMi(o.x.b, semIso(o.s || ult.s), "fluxo")}</td><td class="num">${nf(o.x.b / o.x.cm * 200, 2)}%</td><td class="num">${f == null ? "—" : nf(f, 2) + "%"}</td><td class="num">${r == null ? "—" : nf(r, 1) + "%"}</td><td>${fonteI({ i: piB, x: o.x }, o.s)}</td></tr>`; }).join("")}</tbody></table></div>`
     : `<p class="empty">${esc(piB?.curto || INOME || "A instituição escolhida")}: sem quadro de baixas lido nas notas explicativas.</p>`;
   const rank = block(`Instituições por formação de inadimplência · ${esc(e.nome)}`, `${rcSemLbl(ult.s)} · ${lista.length} instituições com baixas lidas`,
     `<div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Baixas</th><th class="num">Variação do vencido &gt; 90</th><th class="num">Formação de inad.</th><th class="num">Taxa de baixa</th><th class="num">Recup. / baixas</th><th>Fonte</th></tr></thead><tbody>${rowsI}</tbody></table></div>
@@ -3711,7 +3743,7 @@ function faixaRec(e) {
     ${kpiBox("Custo do risco", x?.custo == null ? "sem dado" : nf(x.custo, 2), x?.custo == null ? "" : "%", cmp(x?.custo, r?.custo), pior(x?.custo, r?.custo), `provisão líquida / carteira média${qAnual()} · ${esc(qPerTxt())}`)}
     ${kpiBox("Recuperação de baixados", x?.novo ? nf(x.rec_p, 1) : x?.rec_c == null ? "sem dado" : nf(x.rec_c, 2), x?.novo || x?.rec_c != null ? "%" : "", x?.novo ? `da despesa bruta · ${nf(x.rec_c, 2)} p.p. da carteira` : x ? "da carteira média" : "", "flat", "conta 7192000007 · Cosif")}
     ${kpiBox("Inadimplência > 90 dias", f?.inad == null ? "sem dado" : nf(f.inad, 2), f?.inad == null ? "" : "%", cmp(f?.inad, fE?.inad), pior(f?.inad, fE?.inad), `${ym(R.ifd.ref)} · IF.data`)}
-    ${kpiBox(bx ? `Baixas para prejuízo · ${rcSemLbl(bx.s)}` : "Baixas para prejuízo", bx ? brlMi(bx.b).replace("R$ ", "") : "sem dado", "", bx ? `taxa de baixa ${nf(bx.b / bx.cm * 200, 2)}% ao ano` : !BX || !P ? "carregando as notas…" : "sem quadro de baixas lido", "flat", "notas explicativas")}
+    ${kpiBox(bx ? `Baixas para prejuízo · ${rcSemLbl(bx.s)}` : "Baixas para prejuízo", bx ? brlMi(bx.b, semIso(bx.s), "fluxo").replace(/^(?:R|US)\$ /, "") : "sem dado", "", bx ? `taxa de baixa ${nf(bx.b / bx.cm * 200, 2)}% ao ano` : !BX || !P ? "carregando as notas…" : "sem quadro de baixas lido", "flat", "notas explicativas")}
     ${kpiBox("Formação de inadimplência", form == null ? "—" : nf(form, 2), form == null ? "" : "%", bx ? rcSemLbl(bx.s) : "", "flat", "no semestre, sobre a carteira do início")}
   </div>` });
 }
@@ -3777,7 +3809,12 @@ function fxContexto() {          // data-base e tipo de valor de cada aba, para 
   const safraJ = (ref) => { if (!ref) return null; const [y, mm] = ref.split("-").map(Number); return janela(ref.slice(0, 7), mm >= 7 ? mm - 6 : mm + 6); };
   if (["carteira", "rural"].includes(a)) return { d: m(typeof C !== "undefined" && C?.meta?.refs?.cosif) || ult, tipo: "saldo", txt: "saldos" };
   if (["risco", "quadro", "rankings", "posicao", "ficha", "concentracao"].includes(a)) return { d: m(typeof P !== "undefined" && P?.meta?.ref) || m(typeof R !== "undefined" && R?.ifd?.ref) || ult, tipo: "saldo", txt: "saldos" };
-  if (["resultados", "recuperacao"].includes(a)) return { d: janela(m(typeof Q !== "undefined" && Q?.meta?.ref) || ult, 12), tipo: "fluxo", txt: "fluxos de 12 meses" };
+  if (["resultados", "recuperacao"].includes(a)) { const ms = typeof Q !== "undefined" && Q ? qMesesPer() : null; return { d: ms?.length ? ms : janela(m(typeof Q !== "undefined" && Q?.meta?.ref) || ult, 12), tipo: "fluxo", txt: "fluxos do período" }; }
+  if (a === "safra" && typeof D !== "undefined" && D?.meta?.ref && typeof st !== "undefined") {      // safra e período escolhidos, até o mês de referência
+    const ref = D.meta.ref.slice(0, 7), pI = perI(), ms = janSafra(S()).slice(pI[2], pI[3] + 1).filter(m => m <= ref);
+    return { d: ms.length ? ms : [ref], tipo: "fluxo", txt: "fluxos do período" };
+  }
+  if (a === "territorio" && typeof T !== "undefined" && T?.meta?.mes_limite != null && typeof D !== "undefined" && D?.meta) return { d: janSafra(D.meta.safra_atual).slice(0, T.meta.mes_limite + 1), tipo: "fluxo", txt: "fluxos da safra" };
   if (["safra", "reneg", "territorio", "ruralsfn"].includes(a)) return { d: safraJ(typeof D !== "undefined" && D?.meta?.ref) || [ult], tipo: "fluxo", txt: "fluxos da safra" };
   return { d: ult, tipo: "saldo", txt: "saldos" };
 }
