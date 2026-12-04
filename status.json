@@ -1,0 +1,98 @@
+{
+ "verificado_em": "2026-12-04T16:59:41+00:00",
+ "forcado": false,
+ "segundos": 560,
+ "bases": {
+  "safra": {
+   "segundos": 1,
+   "saida": "{\"safra\": \"sem mudan\\u00e7a\", \"last_modified\": \"Wed, 02 Dec 2026 22:36:01 GMT\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 8,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 314,
+   "saida": "{\"risco\": \"sem mudan\\u00e7a\", \"refs\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-06\"}}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-06"
+   }
+  },
+  "posicao": {
+   "segundos": 137,
+   "saida": "{\"posicao\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "historico": {
+   "segundos": 1,
+   "saida": "{\"historico\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "resultados": {
+   "segundos": 32,
+   "saida": "{\"resultados\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 61,
+   "saida": "{\"carteira\": \"sem mudan\\u00e7a\", \"refs\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 4,
+   "saida": "{\"focus\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-27\"}",
+   "verificado": "2026-12-04",
+   "situacao": "sem mudança",
+   "ref": "2026-11-27"
+  },
+  "cambio": {
+   "segundos": 0,
+   "saida": "{\"cambio\": \"2026-12-04\", \"meses\": 95, \"ult\": 5.6934}",
+   "verificado": "2026-12-04",
+   "situacao": "atualizado",
+   "ref": "2026-12-04"
+  },
+  "territorio": {
+   "segundos": 5376,
+   "saida": "{\"territorio\": \"2026-10\", \"ufs_ok\": 19, \"ufs_mantidas\": [\"AL\", \"AM\", \"AP\", \"AC\", \"BA\", \"MS\", \"TO\", \"RS\"], \"linhas\": 1139015}",
+   "verificado": "2026-12-01",
+   "situacao": "atualizado",
+   "ref": "2026-10",
+   "alerta": "UFs com o dado anterior: AC (HTTP Error 500: Internal Server Error); AL (HTTP Error 500: Internal Server Error); AM (HTTP Error 500: Internal Server Error); AP (HTTP Error 500: Internal Server Error); BA (HTTP Error 500: Internal Server Error); MS (HTTP Error 500: Internal Server Error); RS (HTTP Error 500: Internal Server Error); TO (HTTP Error 500: Internal Server Error)"
+  },
+  "concentracao": {
+   "segundos": 3510,
+   "saida": "concentração: 2217 documentos nesta rodada (0 com erro), 0 pendentes, ref 2026-06, 58 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'sem_doc': 15, 'pendente': 319}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'sem_doc': 22, 'pendente",
+   "verificado": "2026-11-21",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-04",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-04"
+}
