@@ -1903,7 +1903,7 @@ function safraDaInst(i) {             // soma as linhas do SICOR da instituiçã
    anos sempre entre o mesmo mês (junho contra junho). Lucro de 12 meses = os dois últimos semestres. */
 let H = null, Herr = "", carregandoH = false;
 function carregaH() { if (carregandoH) return; carregandoH = true; carregar("historico").then(d => { H = d; render(); }).catch(e => { Herr = e.message; render(); }); }
-const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira bruta (IF.data)", "val", "alto"], ["cli", "Clientes com crédito ativo", "cnt", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
+const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira bruta (IF.data)", "val", "alto"], ["cli", "Clientes com crédito ativo", "cnt", "alto"], ["ops", "Operações de crédito ativas", "cnt", "alto"], ["opc", "Operações por cliente", "rat", "neutro"], ["tkc", "Ticket médio por cliente", "tkt", "neutro"], ["tko", "Ticket médio por operação", "tkt", "neutro"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
   ["lucro", "Lucro ou sobras em 12 meses", "res", "alto"], ["roe", "ROE em 12 meses", "pct", "alto"], ["roa", "ROA em 12 meses", "pct", "alto"], ["solidez", "Índice de solidez (PL / ativo)", "pct", "alto"],
   ["basil", "Índice de Basileia", "pct", "alto"], ["credcapt", "Carteira sobre captações", "pct", "neutro"]];
 function hSerie(o, k) {                  // série do indicador, alinhada com H.meta.datas (null onde falta dado)
@@ -1916,27 +1916,33 @@ function hSerie(o, k) {                  // série do indicador, alinhada com H.
     if (k === "roa") { const m = med("at"); return l12 != null && m > 0 ? l12 / m * 100 : null; }
     if (k === "solidez") return at > 0 && pl != null ? pl / at * 100 : null;
     if (k === "basil") { if (o?.bas) return g("bas", j); const pr = g("pr", j), rw = g("rwa", j); return pr != null && rw > 0 ? pr / rw * 100 : null; }
+    // ticket médio em R$ mil: carteira (R$ mi) sobre clientes ou operações ativas do relatório 10, na mesma data
+    if (k === "opc") { const o = g("ops", j), n = g("cli", j); return o != null && n > 0 ? o / n : null; }
+    if (k === "tkc" || k === "tko") { const c = g("cart", j), n = g(k === "tkc" ? "cli" : "ops", j); return c != null && n > 0 ? c * 1000 / n : null; }
     if (k === "credcapt") { const c = g("cart", j), p = g("capt", j); return c != null && p > 0 ? c / p * 100 : null; }
     return g(k, j);
   });
 }
 const cntFmt = (v) => Math.abs(v) >= 1e6 ? `${nf(v / 1e6, 2)} ${EN() ? "million" : "milhões"}` : nf(v, 0);
 const cntCurto = (v) => Math.abs(v) >= 1e6 ? nf(v / 1e6, 1) + " " + UN.mi() : Math.abs(v) >= 1e4 ? nf(v / 1e3, 1) + " " + UN.mil() : nf(v, 0);
-const hFmt = (u, v, k) => v == null || !isFinite(v) ? "—" : u === "cnt" ? cntFmt(v) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
+const hFmt = (u, v, k) => v == null || !isFinite(v) ? "—" : u === "cnt" ? cntFmt(v) : u === "tkt" ? `${MOE()} ${nf(v, 1)} ${UN.mil()}` : u === "rat" ? nf(v, 1) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
   : Math.abs(v) >= 1e6 ? `${MOE()} ${nf(v / 1e6, 2)} ${UN.tri()}` : Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`;   // valor já convertido
-const hCurto = (u, v, k) => v == null || !isFinite(v) ? "" : u === "cnt" ? cntCurto(v) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
+const hCurto = (u, v, k) => v == null || !isFinite(v) ? "" : u === "cnt" ? cntCurto(v) : u === "tkt" ? nf(v, v >= 100 ? 0 : 1) + " " + UN.mil() : u === "rat" ? nf(v, 1) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
   : Math.abs(v) >= 1e6 ? nf(v / 1e6, 2) + " " + UN.tri() : Math.abs(v) >= 1000 ? nf(v / 1000, Math.abs(v) >= 1e5 ? 0 : Math.abs(v) >= 1e4 ? 1 : 2) + " " + UN.bi() : nf(v, Math.abs(v) >= 100 ? 0 : 1) + " " + UN.mi();
 function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
-  const Dt = H.meta.datas, last = Dt.length - 1, v = sI[last], qb = k === "cli" ? "2024-12" : H.meta.quebra_carteira || "2025-01";   // clientes: salto de contagem em dez/24 no relatório 10
+  const Dt = H.meta.datas, last = Dt.length - 1, v = sI[last], qb = ["cli", "ops", "opc"].includes(k) ? "2024-12" : H.meta.quebra_carteira || "2025-01";   // clientes: salto de contagem em dez/24 no relatório 10
   // em dólar: saldos pela PTAX do fim do semestre; lucro de 12 meses pela média dos 12 meses; variações seguem em reais
-  const fl = u === "res" || k === "luc", cv = (x, j) => u !== "val" && u !== "res" ? x : fxv(x, fl ? janelaM(Dt[j], 12) : Dt[j], fl ? "fluxo" : "saldo"), sC = sI.map((x, j) => x == null ? null : cv(x, j));
-  const quebra = ["cart", "credcapt", "cli"].includes(k), mesmaBase = (a, b) => !quebra || (Dt[a] >= qb) === (Dt[b] >= qb);
+  const fl = u === "res" || k === "luc", cv = (x, j) => u !== "val" && u !== "res" && u !== "tkt" ? x : fxv(x, fl ? janelaM(Dt[j], 12) : Dt[j], fl ? "fluxo" : "saldo"), sC = sI.map((x, j) => x == null ? null : cv(x, j));
+  const quebra = ["cart", "credcapt", "cli", "ops", "opc", "tkc", "tko"].includes(k);
+  // ticket: duas quebras (contagem de clientes em dez/24 e conceito de carteira em jan/25), três trechos comparáveis
+  const trecho = (j) => k === "tkc" || k === "tko" ? (Dt[j] < "2024-12" ? 0 : Dt[j] < "2025-01" ? 1 : 2) : Dt[j] >= qb ? 1 : 0;
+  const mesmaBase = (a, b) => !quebra || trecho(a) === trecho(b);
   const vari = (anos) => { const j = last - anos * 2; if (j < 0 || sI[j] == null || v == null || !mesmaBase(j, last)) return null;
-    if (u === "pct" || u === "num") return { d: v - sI[j], t: u };
+    if (u === "pct" || u === "num" || u === "rat") return { d: v - sI[j], t: u };
     if (sI[j] > 0 && v > 0) return { d: (v / sI[j] - 1) * 100, t: "%" };
     return u === "res" ? { d: v - sI[j], t: "R$" } : null; };          // resultado com prejuízo num dos lados: diferença em reais
-  const cagr = u === "val" || u === "cnt" ? (() => { const j = last - 10; return j >= 0 && sI[j] > 0 && v > 0 && mesmaBase(j, last) ? (Math.pow(v / sI[j], 1 / 5) - 1) * 100 : null; })() : null;
-  const fv = (x) => x == null ? (quebra ? `<span title="${k === "cli" ? "a contagem de clientes mudou de patamar em dez/24" : "o conceito de carteira mudou em jan/25"}">—</span>` : "—") : x.t === "pct" ? sgn(x.d, k === "roa" ? 2 : 1, " p.p.") : x.t === "num" ? sgn(x.d, 0, "")
+  const cagr = u === "val" || u === "cnt" || u === "tkt" ? (() => { const j = last - 10; return j >= 0 && sI[j] > 0 && v > 0 && mesmaBase(j, last) ? (Math.pow(v / sI[j], 1 / 5) - 1) * 100 : null; })() : null;
+  const fv = (x) => x == null ? (quebra ? `<span title="${["cli", "ops", "opc"].includes(k) ? "a contagem de clientes e operações mudou de patamar em dez/24" : k === "tkc" || k === "tko" ? "a contagem de clientes mudou em dez/24 e o conceito de carteira em jan/25" : "o conceito de carteira mudou em jan/25"}">—</span>` : "—") : x.t === "pct" ? sgn(x.d, k === "roa" ? 2 : 1, " p.p.") : x.t === "num" ? sgn(x.d, 0, "") : x.t === "rat" ? sgn(x.d, 1, "")
     : x.t === "R$" ? `${x.d > 0 ? "+" : "−"}R$ ${Math.abs(x.d) >= 1000 ? nf(Math.abs(x.d) / 1000, 1) + " " + UN.bi() : nf(Math.abs(x.d), 0) + " " + UN.mi()}` : sgn(x.d, 0);
   const corV = (x) => x == null || melhor === "neutro" ? "flat" : cls(x.d);
   // mini gráfico: dezembro de cada ano e o último semestre
@@ -1954,10 +1960,10 @@ function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
         <text x="${x.toFixed(1)}" y="${Hh - 4}" text-anchor="${n === 0 ? "start" : ult ? "end" : "middle"}" style="font-size:10px">${ult ? ym(Dt[j]) : Dt[j].slice(0, 4)}</text>`; });
     svg = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(nome)} por ano">${g}</svg>`;
   }
-  const refH = refs.map(r => { const x = r.s[last]; if (u === "val" || u === "res" || u === "num" || u === "cnt") { const j = last - 2, y = r.s[j];
+  const refH = refs.map(r => { const x = r.s[last]; if (u === "val" || u === "res" || u === "num" || u === "cnt" || u === "tkt") { const j = last - 2, y = r.s[j];
       const d = x != null && y != null ? (u === "num" ? x - y : y > 0 && x > 0 ? (x / y - 1) * 100 : null) : null; return `${esc(r.nome)} <b>${d == null ? "—" : u === "num" ? sgn(d, 0, "") : sgn(d, 0)}</b>`; }
     return `${esc(r.nome)} <b>${hFmt(u, cv(x, last), k)}</b>`; }).join("<br>");
-  return `<div class="acard"><div class="acard-h"><div><div class="lbl">${esc(nome)}</div><div class="src">ref. ${ym(Dt[last])}${melhor === "alto" ? " · quanto maior, melhor" : ""}</div></div>${refH ? `<div class="acard-r">${u === "pct" ? "" : "em 1 ano<br>"}${refH}</div>` : ""}</div>
+  return `<div class="acard"><div class="acard-h"><div><div class="lbl">${esc(nome)}</div><div class="src">ref. ${ym(Dt[last])}${melhor === "alto" ? " · quanto maior, melhor" : ""}</div></div>${refH ? `<div class="acard-r">${u === "pct" || u === "rat" ? "" : "em 1 ano<br>"}${refH}</div>` : ""}</div>
     <div class="val"${v < 0 ? ' style="color:var(--down)"' : ""}>${hFmt(u, sC[last], k)}</div>${cagr != null ? `<div class="chg ${cls(cagr)}">${arrow(cagr)}${sgn(cagr, 1, "% ao ano")} · média de 5 anos</div>` : `<div class="chg flat">&nbsp;</div>`}
     ${svg}<div class="acard-f">${[1, 3, 5].map(a => { const x = vari(a); return `<span><small>em ${a} ${a === 1 ? "ano" : "anos"}</small><b class="${corV(x)}">${fv(x)}</b></span>`; }).join("")}</div></div>`;
 }
@@ -1969,7 +1975,7 @@ function blocoAnual(i, peer, peerNome, cI) {
   const cards = HIND.map(ind => { const sI = hSerie(o, ind[0]); if (sI.every(x => x == null)) return "";
     return cartaoAnual(ind, sI, refs.map(([g, nm]) => ({ nome: nm, s: hSerie(H.agg[g], ind[0]) })), cI); }).join("");
   return block(`Evolução anual · ${esc(i.curto)}`, `IF.data · dezembro de cada ano e ${ym(H.meta.ref)}${tagNovo(H.meta.novo_desde)}`, `<div class="anual">${cards}</div>`,
-    `Valores do IF.data (relatório Resumo; Basileia: patrimônio de referência sobre ativos ponderados pelo risco, relatório de capital). Variações entre o mesmo mês: 1 ano = ${ym(H.meta.datas[H.meta.datas.length - 3])} a ${ym(H.meta.ref)}; 5 anos desde ${ym(H.meta.datas[H.meta.datas.length - 11] || H.meta.datas[0])}. Média de 5 anos: taxa anual composta. Lucro de 12 meses: soma dos dois últimos semestres; ROE e ROA sobre o PL e o ativo médios do início e do fim dos 12 meses. À direita de cada cartão: o mesmo indicador do grupo de comparação e de todas as ${grande === "coop" ? "cooperativas singulares" : "instituições bancárias"}, somadas; nos valores em reais, o crescimento em 1 ano. Carteira: o conceito mudou em jan/25 (Res. CMN 4.966), por isso a linha fica tracejada e as variações que cruzam a mudança não aparecem. Clientes com crédito ativo: pessoas e empresas com operação de crédito ativa na instituição (IF.data, relatório 10), não o total de associados ou correntistas; nas referências à direita, soma das instituições (quem tem crédito em duas conta duas vezes). Bancos: desde jun/25, quando o relatório passou a sair por conglomerado prudencial; antes, só por conglomerado financeiro, outro perímetro. Entre jun/24 e dez/24 a contagem das cooperativas sobe de patamar (mediana de +20% no semestre, contra cerca de +4% nos outros), sinal de mudança na forma de contar; a linha fica tracejada e as variações que cruzam dez/24 não aparecem. <a href="${esc(H.meta.url_ifd || "https://www3.bcb.gov.br/ifdata/")}" target="_blank" rel="noopener">IF.data, Banco Central</a>.`);
+    `Valores do IF.data (relatório Resumo; Basileia: patrimônio de referência sobre ativos ponderados pelo risco, relatório de capital). Variações entre o mesmo mês: 1 ano = ${ym(H.meta.datas[H.meta.datas.length - 3])} a ${ym(H.meta.ref)}; 5 anos desde ${ym(H.meta.datas[H.meta.datas.length - 11] || H.meta.datas[0])}. Média de 5 anos: taxa anual composta. Lucro de 12 meses: soma dos dois últimos semestres; ROE e ROA sobre o PL e o ativo médios do início e do fim dos 12 meses. À direita de cada cartão: o mesmo indicador do grupo de comparação e de todas as ${grande === "coop" ? "cooperativas singulares" : "instituições bancárias"}, somadas; nos valores em reais, o crescimento em 1 ano. Carteira: o conceito mudou em jan/25 (Res. CMN 4.966), por isso a linha fica tracejada e as variações que cruzam a mudança não aparecem. Clientes com crédito ativo: pessoas e empresas com operação de crédito ativa na instituição (IF.data, relatório 10), não o total de associados ou correntistas; nas referências à direita, soma das instituições (quem tem crédito em duas conta duas vezes). Bancos: desde jun/25, quando o relatório passou a sair por conglomerado prudencial; antes, só por conglomerado financeiro, outro perímetro. Operações ativas e operações por cliente vêm do mesmo relatório. Entre jun/24 e dez/24 a contagem das cooperativas sobe de patamar (mediana de +20% no semestre, contra cerca de +4% nos outros), sinal de mudança na forma de contar; a linha fica tracejada e as variações que cruzam dez/24 não aparecem. Ticket médio: carteira bruta do IF.data dividida pelos clientes (por cliente) ou pelas operações ativas (por operação), na mesma data, em R$ mil; tem as duas quebras (clientes em dez/24 e carteira em jan/25), então só se compara dentro de cada trecho; nas referências à direita, sobre as somas do grupo. <a href="${esc(H.meta.url_ifd || "https://www3.bcb.gov.br/ifdata/")}" target="_blank" rel="noopener">IF.data, Banco Central</a>.`);
 }
 function blocoPosicoes(i) {          // posição no Brasil, no estado, no sistema e na central, no último semestre
   if (!H || !H.inst[i.id]) return "";
