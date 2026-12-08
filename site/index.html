@@ -1048,14 +1048,26 @@ function agrupaCong(list, geo) {
     return { cnpj: "cg-" + k, curto: nome, nome: det, tipo: sis ? "coop" : "banco", uf: sis ? "" : m[0].uf, cong: k, sistema: sis ? k : undefined, grupo: m, _v: { [geo]: z } };
   });
 }
+// singulares agrupadas pela central de filiação (cadastro do BC); sem central = solteiras. Bancos e as próprias centrais ficam fora.
+function agrupaCentral(list, geo) {
+  const G = new Map();
+  list.filter(i => i.tipo === "coop").forEach(i => { const c = (i.escopos || []).find(e => ehCentral(e)) || ((i.escopos || []).includes("solteiras") ? "solteiras" : null);
+    if (!c) return; if (!G.has(c)) G.set(c, []); G.get(c).push(i); });
+  return [...G.entries()].map(([k, m]) => { const z = { a: [0, 0, 0, 0], p: 0, t: 0, q: 0 };
+    m.forEach(i => { const v = IG(i, geo); if (!v) return; v.a.forEach((x, j) => z.a[j] += x); z.p += v.p; z.t += v.t; z.q += v.q; });
+    const r = RECORTES.get(k) || {};
+    return { cnpj: "ce-" + k, curto: k === "solteiras" ? "Cooperativas solteiras (sem central)" : r.nome || k, nome: `${m.length} singular${m.length > 1 ? "es" : ""}`, tipo: "coop", uf: r.uf || "", grupo: m, centralId: k, corC: rCor(k), _v: { [geo]: z } }; });
+}
 function ranking() { return `<section class="block" id="rank"></section>`; }
 function renderRanking() {
   const el = $("#rank"); if (!el) return;
   const geo = st.geo, tot = val(comp("sfn", geo).a), totP = sum4(comp("sfn", geo).p.slice(0, 4).concat([])) ;
   let list = D.inst.filter(i => IG(i, geo)).filter(i => st.esc === "sfn" || instEscopos(i).includes(st.esc));
   const congOK = ["sfn", "coop", "bancos", "cong_sicoob", "cong_sicredi", "digitais"].includes(st.esc), verC = congOK && st.rkVer === "cong";
-  if (verC) list = agrupaCong(list, geo);
-  if (st.rkTipo !== "todos") list = list.filter(i => (st.rkTipo === "coop") === (i.tipo === "coop"));
+  const verCen = st.rkTipo === "centrais";
+  if (verCen) list = agrupaCentral(list, geo);
+  else { if (verC) list = agrupaCong(list, geo);
+    if (st.rkTipo !== "todos") list = list.filter(i => (st.rkTipo === "coop") === (i.tipo === "coop")); }
   const v = (i) => st.fin === "all" ? sum4(IG(i, geo).a) : IG(i, geo).a[FIDX[st.fin]];
   list = list.map(i => ({ i, a: v(i), p: IG(i, geo).p, t: IG(i, geo).t, q: IG(i, geo).q, g: st.fin === "all" ? pct(sum4(IG(i, geo).a), IG(i, geo).p) : null }))
     .filter(x => x.a > 0 || x.p > 0);
@@ -1066,8 +1078,8 @@ function renderRanking() {
   const shown = list.filter(x => !q || x.i.curto.toLowerCase().includes(q) || x.i.nome.toLowerCase().includes(q) || x.i.cnpj.includes(q));
   const lim = st.rkAll || q ? shown : shown.slice(0, 25);
   const mx = Math.max(...list.map(x => Math.max(x.a, st.fin === "all" ? x.p : 0)), 1);
-  const rows = pinaLinha(shown, lim, x => ehInstS(x.i), (x, _k, cl) => { const i = x.i, c = i.grupo ? (SIST.includes(i.cong) ? cor((escopo("cong_" + i.cong) || escopo(i.cong)).cor) : instCor(i.grupo[0])) : instCor(i);
-    const tag = i.grupo ? `<span class="tag">conglomerado</span>` : i.tipo === "coop" ? (i.central ? `<span class="tag">${i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : "") : (i.curto.startsWith("Banco Sic") ? `<span class="tag">banco coop.</span>` : "");
+  const rows = pinaLinha(shown, lim, x => ehInstS(x.i), (x, _k, cl) => { const i = x.i, c = i.corC ? i.corC : i.grupo ? (SIST.includes(i.cong) ? cor((escopo("cong_" + i.cong) || escopo(i.cong)).cor) : instCor(i.grupo[0])) : instCor(i);
+    const tag = i.centralId ? `<span class="tag">${i.centralId === "solteiras" ? "sem central" : "central"}</span>` : i.grupo ? `<span class="tag">conglomerado</span>` : i.tipo === "coop" ? (i.central ? `<span class="tag">${i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : "") : (i.curto.startsWith("Banco Sic") ? `<span class="tag">banco coop.</span>` : "");
     return `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${rkPos.get(i.cnpj)}</td><td><div class="inst-name"><span class="dot" style="background:${c}"></span><span>${(() => { const fid = i.grupo ? (String(i.cong || "").startsWith("C0") ? i.cong : null) : i.tipo === "coop" ? i.cnpj : (i.cong && String(i.cong).startsWith("C0") ? i.cong : null); return fid ? linkFicha(fid, esc(i.curto)) : esc(i.curto); })()}${tag}<small title="${esc(i.nome)}">${esc(i.nome.length > 64 ? i.nome.slice(0, 62) + "…" : i.nome)}${i.uf ? " · " + i.uf : ""}</small></span></div></td>
       <td class="num">${brl(x.a, 1)}</td><td class="bar-cell"><span class="b" style="width:calc(${x.a / mx * 100}% - 8px);background:${c}"></span>${st.fin === "all" ? `<span class="b prev" style="width:calc(${x.p / mx * 100}% - 8px)"></span>` : ""}</td>
       <td class="num ${cls(x.g)}">${x.g == null ? "—" : x.p < 10 ? `<span class="flat">${x.p ? sgn(x.g, 0) : "novo"}</span>` : sgn(x.g)}</td><td class="num">${nf(x.a / tot * 100, 2)}%</td><td class="num">${nf(x.q, 0)}</td><td class="num">${brl(x.t, 1)}</td></tr>`; });
@@ -1075,13 +1087,13 @@ function renderRanking() {
   const ord = (k, n) => `<button type="button" data-ord="${k}" aria-pressed="${st.rkOrd === k}">${n}</button>`;
   const ver = (k, n) => `<button type="button" data-ver="${k}" aria-pressed="${st.rkVer === k}">${n}</button>`;
   const ativo = document.activeElement?.id === "rkbusca";
-  el.innerHTML = `<header><div class="eyebrow">${escopo(st.esc).nome} · ${geoNome()} · ${finNome().toLowerCase()} · ${list.length} ${verC ? "conglomerados e instituições independentes" : "instituições"}</div><h3>Ranking de contratação ${perNo()} ${safraLbl(S())}${verC ? " · por conglomerado" : ""}</h3></header>
-    <div class="rank-tools"><div class="frow">${congOK ? `<div class="fgroup"><span class="flabel">Ver por</span><div class="seg">${ver("cong", "Conglomerado")}${ver("inst", "Instituição")}</div></div>` : ""}<div class="seg">${seg("todos", "Todas")}${seg("coop", "Cooperativas")}${seg("banco", "Bancos e demais")}</div>
+  el.innerHTML = `<header><div class="eyebrow">${escopo(st.esc).nome} · ${geoNome()} · ${finNome().toLowerCase()} · ${list.length} ${verCen ? "centrais" : verC ? "conglomerados e instituições independentes" : "instituições"}</div><h3>Ranking de contratação ${perNo()} ${safraLbl(S())}${verCen ? " · por central" : verC ? " · por conglomerado" : ""}</h3></header>
+    <div class="rank-tools"><div class="frow">${congOK && !verCen ? `<div class="fgroup"><span class="flabel">Ver por</span><div class="seg">${ver("cong", "Conglomerado")}${ver("inst", "Instituição")}</div></div>` : ""}<div class="seg">${seg("todos", "Todas")}${seg("coop", "Cooperativas")}${seg("banco", "Bancos e demais")}${seg("centrais", "Centrais")}</div>
     <div class="fgroup"><span class="flabel">Ordenar</span><div class="seg">${ord("a", "Valor")}${ord("g", "Variação")}${ord("t", `${st.per === "safra" ? "Safra" : perI()[1]} ${safraLbl(S() - 1)}`)}</div></div></div>
     <input id="rkbusca" type="search" placeholder="Buscar instituição ou CNPJ" value="${esc(st.rkBusca)}" aria-label="Buscar instituição"></div>
-    <div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>Instituição</th><th class="num">Acumulado</th><th></th><th class="num">Var.</th><th class="num">Part. ${geo === "BR" ? "SFN" : "SFN " + geo}</th><th class="num">Operações</th><th class="num">${st.per === "safra" ? "Safra" : perI()[1]} ${safraLbl(S() - 1)}</th></tr></thead><tbody>${rows || `<tr><td colspan="8" class="empty">Nenhuma instituição encontrada.</td></tr>`}</tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>${verCen ? "Central" : "Instituição"}</th><th class="num">Acumulado</th><th></th><th class="num">Var.</th><th class="num">Part. ${geo === "BR" ? "SFN" : "SFN " + geo}</th><th class="num">Operações</th><th class="num">${st.per === "safra" ? "Safra" : perI()[1]} ${safraLbl(S() - 1)}</th></tr></thead><tbody>${rows || `<tr><td colspan="8" class="empty">Nenhuma instituição encontrada.</td></tr>`}</tbody></table></div>
     ${shown.length > 25 && !q ? `<button class="linkbtn" id="rkmore" type="button">${st.rkAll ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${shown.length}`}</button>` : ""}
-    <div class="meta">Posição pelo valor contratado (${refTxt()}). Variação sobre ${pontoTxt()}, em todas as finalidades; abaixo de R$ 10 mi no ponto anterior a variação aparece em cinza. Operações: todas as finalidades. ${geo !== "BR" ? `Em ${esc(UFN[geo] || geo)}, conta só operações com local no estado, de qualquer instituição.` : ""} Conglomerado: Sicoob e Sicredi somam cooperativas, centrais e o banco cooperativo do sistema; bancos seguem o conglomerado prudencial do IF.data. Cooperativas Sicoob aparecem com o número do sistema. ${fonteLink()}</div>`;
+    <div class="meta">Posição pelo valor contratado (${refTxt()}).${verCen ? " Centrais: soma das singulares filiadas a cada central, pela filiação no cadastro do BC (a central como instituição e os bancos ficam fora); cooperativas sem central aparecem juntas como solteiras." : ""} Variação sobre ${pontoTxt()}, em todas as finalidades; abaixo de R$ 10 mi no ponto anterior a variação aparece em cinza. Operações: todas as finalidades. ${geo !== "BR" ? `Em ${esc(UFN[geo] || geo)}, conta só operações com local no estado, de qualquer instituição.` : ""} Conglomerado: Sicoob e Sicredi somam cooperativas, centrais e o banco cooperativo do sistema; bancos seguem o conglomerado prudencial do IF.data. Cooperativas Sicoob aparecem com o número do sistema. ${fonteLink()}</div>`;
   if (ativo) { const b = $("#rkbusca"); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
 }
 function notas() {
@@ -2293,7 +2305,7 @@ const CMP2 = ["sfn", "bancos", "coop", "cong_sicoob", "cong_sicredi", "sicoob_mg
 const chipsEsc = (escopos, attr, sel) => GR_C.map(([g, nm]) => `<div class="fgroup"><span class="flabel">${nm}</span>${escopos.filter(e => e.grupo === g).map(e =>
   `<button class="chip" type="button" data-${attr}="${e.id}" aria-pressed="${sel === e.id}"><i style="background:${cor(e.cor)}"></i>${esc(e.nome)}</button>`).join("")}</div>`).join("");
 const segGeo = (attr, sel) => `<div class="fgroup"><span class="flabel">Local do tomador (SCR.data)</span><div class="seg">${[["BR", "Brasil"], ["MG", "Minas Gerais"]].map(([k, n]) => `<button type="button" data-${attr}="${k}" aria-pressed="${sel === k}">${n}</button>`).join("")}</div></div>`;
-const instCor2 = (i) => i.tipo === "coop" ? cor(i.central === "crediminas" ? "#007A6E" : i.central === "cecremge" ? "#5BC2B8" : (({ sicoob: "#00AE9D", sicredi: "#7CC35A", cresol: "#6E5A9E", unicred: "#9C7A3C" })[i.sistema] || "#A3ACA8")) : instCorR(i);
+const instCor2 = (i) => i.corC ? cor(i.corC) : i.tipo === "coop" ? cor(i.central === "crediminas" ? "#007A6E" : i.central === "cecremge" ? "#5BC2B8" : (({ sicoob: "#00AE9D", sicredi: "#7CC35A", cresol: "#6E5A9E", unicred: "#9C7A3C" })[i.sistema] || "#A3ACA8")) : instCorR(i);
 function crescSerie(arr, k = "tot") { const l = lastP(arr), y = l ? at12(arr, l.d) : null; return l && y && y[k] ? (l[k] / y[k] - 1) * 100 : null; }
 
 /* ===================== Aba Perfil da carteira ===================== */
@@ -2478,7 +2490,7 @@ function renderRural() {
 }
 
 /* ===================== Aba Rankings ===================== */
-const rks = { uni: "crediminas", ind: "safra", dir: "desc", n: 25 };
+const rks = { uni: "crediminas", ind: "safra", dir: "desc", n: 25, ver: "inst" };
 const IND = [
   ["Tamanho e crescimento", [["cart", "Operações de crédito (balancete)"], ["amp", "Carteira ampliada (balancete)"], ["cresc", "Crescimento das operações de crédito em 12 meses"], ["cresc_amp", "Crescimento da carteira ampliada em 12 meses"], ["capt_cresc", "Crescimento das captações em 12 meses"]]],
   ["Crédito rural", [["safra", "Contratação na safra corrente (SICOR)"], ["safra_var", "Contratação: variação sobre o mesmo ponto"], ["rur", "Carteira rural (Cosif)"], ["cresc_rur", "Crescimento da carteira rural em 12 meses"], ["p_rur", "Rural na carteira (%)"]]],
@@ -2489,12 +2501,26 @@ const INDN = Object.fromEntries(IND.flatMap(([, l]) => l));
 const MENOR_MELHOR = ["inad", "ap", "efic", "d_capt", "d_prov"];
 const PCT_IND = ["cresc", "cresc_amp", "capt_cresc", "safra_var", "cresc_rur", "p_rur", "inad", "ap", "cob", "basil", "roe12", "roa", "efic", "d_capt", "d_prov"];
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-kuni],[data-kdir],[data-kn]"); if (!b) return;
+  const b = ev.target.closest("[data-kuni],[data-kdir],[data-kn],[data-kver]"); if (!b) return;
+  if (b.dataset.kver) rks.ver = b.dataset.kver;
   if (b.dataset.kuni) rks.uni = b.dataset.kuni; if (b.dataset.kdir) rks.dir = b.dataset.kdir; if (b.dataset.kn) rks.n = +b.dataset.kn;
   try { localStorage.setItem("rank-filtros", JSON.stringify(rks)); } catch (e) {} render();
 });
 document.addEventListener("change", (ev) => { if (ev.target.id === "kind") { rks.ind = ev.target.value; rks.dir = MENOR_MELHOR.includes(rks.ind) ? "asc" : "desc"; try { localStorage.setItem("rank-filtros", JSON.stringify(rks)); } catch (e) {} render(); } });
+// central (soma das singulares filiadas): IF.data e balancetes pelos agregados que a rotina já calcula; SICOR e Cosif rural pela soma das filiadas
+function valorCentral(c, ind, cache) {
+  const t = P.meta.ref, s = (P.agg[c.id] || {})[t] || {};
+  if (["cart", "amp", "cresc", "cresc_amp", "capt_cresc", "inad", "ap", "cob", "basil", "roa", "efic"].includes(ind)) return s[ind];
+  if (["lucro", "roe12", "d_capt", "d_prov"].includes(ind)) { const r = (Q.agg[c.id] || {}).r12; const u = r && r[r.length - 1]; return u ? u[ind === "roe12" ? "roe" : ind] : null; }
+  if (ind === "rur" || ind === "p_rur") { const m = c.membros.map(id => cache.cart.get(id)).filter(Boolean); if (!m.length) return null;
+    const ru = m.reduce((a, x) => a + (x.rur || 0), 0), tt = m.reduce((a, x) => a + (x.tot || 0), 0); return ind === "rur" ? ru : tt > 0 ? ru / tt * 100 : null; }
+  if (ind === "safra" || ind === "safra_var") { const S0 = D.meta.safra_atual, z = { a: [0, 0, 0, 0], p: 0 };
+    D.inst.filter(x => x.tipo === "coop" && (x.escopos || []).includes(c.id)).forEach(x => { const v = x.BR?.[S0]; if (!v) return; v.a.forEach((y, k) => z.a[k] += y); z.p += v.p; });
+    const tot = sum4(z.a); return ind === "safra" ? (tot || null) : (z.p >= 1 ? pct(tot, z.p) : null); }
+  return null;                                     // crescimento da carteira rural: sem soma publicada por central
+}
 function valorRank(i, ind, cache) {
+  if (i.ehC) return valorCentral(i, ind, cache);
   const t = P.meta.ref, s = i.s[t] || {};
   if (["cart", "amp", "cresc", "cresc_amp", "capt_cresc", "inad", "ap", "cob", "basil", "roa", "efic"].includes(ind)) return s[ind];
   if (["lucro", "roe12", "d_capt", "d_prov"].includes(ind)) { const r = cache.res.get(i.id); return r ? r.r12[ind === "roe12" ? "roe" : ind] : null; }
@@ -2523,13 +2549,17 @@ function renderRankings() {
   $("#filters").innerHTML = `<div class="frow">${seletorRecorte(uniIds(), rks.uni, (id) => { rks.uni = id; try { localStorage.setItem("rank-filtros", JSON.stringify(rks)); } catch (e) {} }, { label: "Grupo" })}</div>
     <div class="frow"><label class="fgroup"><span class="flabel">Indicador</span><select id="kind" class="sel">${IND.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([k, n]) => `<option value="${k}"${k === rks.ind ? " selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`).join("")}</select></label>
     <div class="fgroup"><span class="flabel">Ordem</span><div class="seg"><button type="button" data-kdir="desc" aria-pressed="${rks.dir === "desc"}">Maior primeiro</button><button type="button" data-kdir="asc" aria-pressed="${rks.dir === "asc"}">Menor primeiro</button></div></div>
-    <div class="fgroup"><span class="flabel">Mostrar</span><div class="seg">${[10, 25, 50, 999].map(n => `<button type="button" data-kn="${n}" aria-pressed="${rks.n === n}">${n === 999 ? "Todas" : n}</button>`).join("")}</div></div>${seletorInst(listaP())}</div>`;
+    <div class="fgroup"><span class="flabel">Mostrar</span><div class="seg">${[10, 25, 50, 999].map(n => `<button type="button" data-kn="${n}" aria-pressed="${rks.n === n}">${n === 999 ? "Todas" : n}</button>`).join("")}</div></div><div class="fgroup"><span class="flabel">Ver por</span><div class="seg"><button type="button" data-kver="inst" aria-pressed="${rks.ver !== "central"}">Instituição</button><button type="button" data-kver="central" aria-pressed="${rks.ver === "central"}">Central</button></div></div>${seletorInst(listaP())}</div>`;
   $("#stamp").textContent = `IF.data ${ym(P.meta.ref)} · Cosif ${ym(Q.meta.ref)} · SICOR ${dmy(D.meta.ref)}`;
   try {
     const cache = { res: new Map(Q.inst.map(i => [i.id, i])), cart: new Map(C.inst.map(i => [i.id, i])), saf: new Map() };
     const uni = P.inst.filter(i => rks.uni === "top5d" ? i.escopos.some(e => e === "top5" || e === "digitais") : i.escopos.includes(rks.uni));
     if (["safra", "safra_var"].includes(rks.ind)) uni.forEach(i => { const sf = safraDaInst(i); if (sf) cache.saf.set(i.id, sf); });
-    let lst = uni.map(i => ({ i, v: valorRank(i, rks.ind, cache) })).filter(x => x.v != null && isFinite(x.v));
+    const verCen = rks.ver === "central";
+    // por central: uma linha por central de filiação das cooperativas do grupo
+    const cen = verCen ? [...new Set(uni.filter(i => i.tipo === "coop").flatMap(i => i.escopos.filter(e => ehCentral(e))))].map(c => { const r = RECORTES.get(c) || {}, mb = P.inst.filter(i => i.tipo === "coop" && i.escopos.includes(c)).map(i => i.id);
+      return { id: c, ehC: true, curto: r.nome || c, nome: `${mb.length} singular${mb.length > 1 ? "es" : ""}`, tipo: "coop", uf: r.uf || "", corC: r.cor, membros: mb, s: { [P.meta.ref]: (P.agg[c] || {})[P.meta.ref] || {} } }; }) : [];
+    let lst = (verCen ? cen : uni).map(i => ({ i, v: valorRank(i, rks.ind, cache) })).filter(x => x.v != null && isFinite(x.v));
     lst.sort((a, b) => rks.dir === "asc" ? a.v - b.v : b.v - a.v);
     const isPct = PCT_IND.includes(rks.ind), fmtV = (v) => isPct ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%" : rks.ind === "lucro" ? brlMi(v, janelaM(Q?.meta?.ref || FXD.d, 12), "fluxo") : rks.ind === "safra" ? brl(v, 1, janSafra(D.meta.safra_atual).filter(m => m <= D.meta.ref.slice(0, 7)), "fluxo") : biCart(v);
     const md = median(lst.map(x => x.v)), shown = lst.slice(0, rks.n);
@@ -2541,7 +2571,7 @@ function renderRankings() {
     let g = `<line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - 4}" class="axis"/>`;
     if (md != null) g += `<line x1="${X(md)}" x2="${X(md)}" y1="${T}" y2="${H - 4}" stroke="var(--grafite-2)" stroke-dasharray="4 3"/>`;
     barras.forEach((x, k) => { const y = T + k * rowH + 3 + (x === extra ? 10 : 0), h = rowH - 7, x0 = Math.min(X(0), X(x.v)), w = Math.max(1.5, Math.abs(X(x.v) - X(0))), sel = x.i.id === INSTG;
-      g += `<text x="${L - 8}" y="${y + h / 2 + 4}" text-anchor="end"${sel ? ' class="lbl-strong"' : ""}>${x === extra ? kI + 1 : k + 1}. ${esc(x.i.curto.slice(0, 24))}</text><rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="2" fill="${instCor2(x.i)}"${sel ? ' stroke="var(--ink)" stroke-width="2"' : ""}><title>${esc(x.i.curto)}: ${fmtV(x.v)}</title></rect><text x="${Math.max(X(0), X(x.v)) + 5}" y="${y + h / 2 + 4}" class="lbl-strong">${fmtV(x.v)}</text>`; });
+      g += `<text x="${L - 8}" y="${y + h / 2 + 4}" text-anchor="end"${sel ? ' class="lbl-strong"' : ""}>${x === extra ? kI + 1 : k + 1}. ${esc(x.i.ehC ? (x.i.curto.length > 21 ? x.i.curto.slice(0, 20) + "…" : x.i.curto) : x.i.curto.slice(0, 24))}</text><rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="2" fill="${instCor2(x.i)}"${sel ? ' stroke="var(--ink)" stroke-width="2"' : ""}><title>${esc(x.i.curto)}: ${fmtV(x.v)}</title></rect><text x="${Math.max(X(0), X(x.v)) + 5}" y="${y + h / 2 + 4}" class="lbl-strong">${fmtV(x.v)}</text>`; });
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ranking">${g}</svg>`;
     let fx = "";
     if (INSTG) { const pI = P.inst.find(i => i.id === INSTG), noG = pI && uni.includes(pI);
@@ -2553,13 +2583,13 @@ function renderRankings() {
         ${kpiBox("Operações de crédito", pFmt("cart", pI.s[P.meta.ref]?.cart), "", `ampliada ${pFmt("amp", pI.s[P.meta.ref]?.amp)}`, "flat", `${ym(P.meta.ref)} · balancete`)}</div>` : "" }); }
     const fonte = { safra: "SICOR", safra_var: "SICOR", rur: "Cosif", cresc_rur: "Cosif", p_rur: "Cosif", lucro: "Cosif (12 meses)", roe12: "Cosif (12 meses)", d_capt: "Cosif (12 meses)", d_prov: "Cosif (12 meses)" }[rks.ind] || "IF.data";
     const refF = fonte === "SICOR" ? `até ${dmy(D.meta.ref)}` : fonte.startsWith("Cosif") ? ym(fonte.includes("12") ? Q.meta.ref : C.meta.refs.cosif) : ym(P.meta.ref);
-    const linhaR = (x, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${instCor2(x.i)}"></span><span>${linkFicha(x.i.id, esc(x.i.curto))}${x.i.central ? `<span class="tag">${x.i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small>${esc(x.i.nome.slice(0, 50))}${x.i.uf ? " · " + x.i.uf : ""}</small></span></div></td><td class="num"><b>${fmtV(x.v)}</b></td><td class="num">${md == null ? "—" : (x.v >= md ? "acima" : "abaixo")}</td><td class="num">${pFmt("cart", x.i.s[P.meta.ref]?.cart)}</td></tr>`;
+    const linhaR = (x, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${instCor2(x.i)}"></span><span>${x.i.ehC ? `<b>${esc(x.i.curto)}</b>` : linkFicha(x.i.id, esc(x.i.curto))}${x.i.central ? `<span class="tag">${x.i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small>${esc(x.i.nome.slice(0, 50))}${x.i.uf ? " · " + x.i.uf : ""}</small></span></div></td><td class="num"><b>${fmtV(x.v)}</b></td><td class="num">${md == null ? "—" : (x.v >= md ? "acima" : "abaixo")}</td><td class="num">${pFmt("cart", x.i.s[P.meta.ref]?.cart)}</td></tr>`;
     const rows = (kI >= 0 ? linhaR(lst[kI], kI, "selp pino") : "") + lst.map((x, k) => linhaR(x, k, x.i.id === INSTG ? "selp" : "")).join("");
-    $("#view").innerHTML = `<div><div class="eyebrow">${esc(rNome(rks.uni))} · ${lst.length} instituições com dado · ${fonte}, ${refF}</div><h2>Ranking · ${esc(INDN[rks.ind])}</h2>
-      <p class="lede">Escolha o grupo e o indicador. A linha tracejada marca a mediana do grupo (${md == null ? "—" : fmtV(md)}). Clique no nome para abrir a ficha.</p></div>
-      ${fx}${block(`${esc(INDN[rks.ind])}`, `${rks.dir === "asc" ? "Menor primeiro" : "Maior primeiro"} · ${shown.length} de ${lst.length}`, chart, `${fonte}, ${refF}. Métodos na aba Fontes e metodologia.`)}
-      ${pontosAtencao(uni)}
-      ${block("Tabela completa", `${lst.length} instituições`, `<div class="tbl-wrap" style="max-height:640px;overflow-y:auto"><table><thead><tr><th class="num">#</th><th>Instituição</th><th class="num">${esc(INDN[rks.ind])}</th><th class="num">Mediana</th><th class="num">Op. de crédito</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
+    $("#view").innerHTML = `<div><div class="eyebrow">${esc(rNome(rks.uni))} · ${lst.length} ${verCen ? "centrais" : "instituições"} com dado · ${fonte}, ${refF}</div><h2>Ranking · ${esc(INDN[rks.ind])}${verCen ? " · por central" : ""}</h2>
+      <p class="lede">Escolha o grupo e o indicador. A linha tracejada marca a mediana do grupo (${md == null ? "—" : fmtV(md)}).${verCen ? " Cada linha é uma central, com a soma das suas singulares." : " Clique no nome para abrir a ficha."}</p></div>
+      ${fx}${block(`${esc(INDN[rks.ind])}`, `${rks.dir === "asc" ? "Menor primeiro" : "Maior primeiro"} · ${shown.length} de ${lst.length}`, chart, `${fonte}, ${refF}.${verCen ? ` Por central: soma das singulares filiadas a cada central (cadastro do BC); indicadores em % sobre as somas, não médias das singulares.${rks.ind === "cresc_rur" ? " Crescimento da carteira rural: sem soma por central nesta base." : ""}` : ""} Métodos na aba Fontes e metodologia.`)}
+      ${verCen ? "" : pontosAtencao(uni)}
+      ${block("Tabela completa", `${lst.length} ${verCen ? "centrais" : "instituições"}`, `<div class="tbl-wrap" style="max-height:640px;overflow-y:auto"><table><thead><tr><th class="num">#</th><th>${verCen ? "Central" : "Instituição"}</th><th class="num">${esc(INDN[rks.ind])}</th><th class="num">Mediana</th><th class="num">Op. de crédito</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
@@ -3102,7 +3132,12 @@ function renderReneg() {
       const nome = SISN[k] ? `Conglomerado ${SISN[k]}` : `${(D.meta.cong_nomes || {})[k] || m.slice().sort((a, b) => b.d[0] - a.d[0])[0].i.curto} (conglomerado)`;
       const det = SISN[k] ? `${coops} cooperativa${coops > 1 ? "s" : ""}${bancos ? " + banco cooperativo" : ""}` : m.map(r => r.i.curto || r.i.nome).join(", ");
       return { i: { nome: det, curto: nome, grupo: true, cong: k }, d: sm("d"), a: sm("a") }; }); };
-  const lst = (rns.ver === "cong" ? porCong() : base).sort((a, b) => b.d[0] - a.d[0]), xR = tot(rns.esc, rns.bl, mesesA);
+  // por central: singulares somadas pela central de filiação (cadastro do BC); sem central = solteiras; bancos e as próprias centrais ficam fora
+  const porCentral = () => { const G = new Map(); base.filter(r => r.i.tipo === "coop").forEach(r => { const e = r.i.escopos || [], k = e.find(x => ehCentral(x)) || (e.includes("solteiras") ? "solteiras" : null);
+      if (!k) return; if (!G.has(k)) G.set(k, []); G.get(k).push(r); });
+    return [...G.entries()].map(([k, m]) => { const sm = (f) => m.reduce((a, r) => a.map((v, j) => v + r[f][j]), [0, 0, 0]);
+      return { i: { nome: `${m.length} singular${m.length > 1 ? "es" : ""}`, curto: k === "solteiras" ? "Cooperativas solteiras (sem central)" : rNome(k), grupo: true, cong: "ce-" + k }, d: sm("d"), a: sm("a") }; }); };
+  const lst = (rns.ver === "cong" ? porCong() : rns.ver === "central" ? porCentral() : base).sort((a, b) => b.d[0] - a.d[0]), xR = tot(rns.esc, rns.bl, mesesA);
   const shown = rns.all ? lst : lst.slice(0, 25), nomeI = (i) => i.numero && !String(i.curto || "").startsWith(i.numero) ? `${i.numero} ${i.curto || i.nome}` : (i.curto || i.nome);
   // instituição escolhida no filtro (opcional): soma das linhas do SICOR dela (bancos: conglomerado prudencial)
   let fx = "";
@@ -3122,8 +3157,8 @@ function renderReneg() {
       ${kpiBox(membro || rns.esc === "sfn" ? "Posição no recorte" : "Posição contra o recorte", pos == null ? "—" : `${pos}ª`, "", pos == null ? "" : `entre ${vals.length + 1} instituições`, "flat", "pelo valor renegociado no período")}
     </div>` });
   }
-  const verRN = `<div class="frow" style="margin-bottom:10px"><div class="fgroup"><span class="flabel">Ver por</span><div class="seg"><button type="button" data-rnver="cong" aria-pressed="${rns.ver === "cong"}">Conglomerado</button><button type="button" data-rnver="inst" aria-pressed="${rns.ver !== "cong"}">Instituição (CNPJ)</button></div></div></div>`;
-  const tab = `${verRN}<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${rns.ver === "cong" ? "Conglomerado ou instituição" : "Instituição"}</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Operações</th><th class="num">% de ${esc(nmR)}</th><th class="num">Valor médio</th><th class="num">Prazo médio</th></tr></thead><tbody>
+  const verRN = `<div class="frow" style="margin-bottom:10px"><div class="fgroup"><span class="flabel">Ver por</span><div class="seg"><button type="button" data-rnver="cong" aria-pressed="${rns.ver === "cong"}">Conglomerado</button><button type="button" data-rnver="inst" aria-pressed="${rns.ver !== "cong" && rns.ver !== "central"}">Instituição (CNPJ)</button><button type="button" data-rnver="central" aria-pressed="${rns.ver === "central"}">Central</button></div></div></div>`;
+  const tab = `${verRN}<div class="tbl-wrap"><table><thead><tr><th>#</th><th>${rns.ver === "cong" ? "Conglomerado ou instituição" : rns.ver === "central" ? "Central" : "Instituição"}</th><th class="num">Valor</th>${temAnt ? `<th class="num">${esc(safraLbl(Sx - 1))}</th>` : ""}<th class="num">Operações</th><th class="num">% de ${esc(nmR)}</th><th class="num">Valor médio</th><th class="num">Prazo médio</th></tr></thead><tbody>
     ${pinaLinha(lst, shown, r => r.i.grupo ? r.i.cong === INSTG : idRN(r.i) === INSTG, (r, k, cl) => `<tr${cl ? ` class="${cl}"` : ""}><td class="num">${k + 1}</td><td>${r.i.grupo ? `<b>${esc(r.i.curto)}</b><small title="${esc(r.i.nome)}">${esc(r.i.nome.length > 80 ? r.i.nome.slice(0, 78) + "…" : r.i.nome)}</small>` : `${esc(nomeI(r.i))}${r.i.uf ? `<small>${esc(r.i.uf)}</small>` : ""}`}</td><td class="num"><b>${brlMi(r.d[0])}</b></td>${temAnt ? `<td class="num">${r.a[0] ? brlMi(r.a[0], mesesAnt(FXD.d), "fluxo") : "—"}</td>` : ""}<td class="num">${nf(r.d[1], 0)}</td><td class="num">${nf(r.d[0] / xR[0] * 100, 1)}%</td><td class="num">${MOE()} ${nf(fxv(r.d[0] / r.d[1] * 1000), 0)} ${UN.mil()}</td><td class="num">${r.d[2] ? nf(r.d[2] / r.d[0], 1) + " anos" : "—"}</td></tr>`)}</tbody></table></div>
     ${lst.length > 25 ? `<button class="linkbtn" id="rnmore" type="button">${rns.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${lst.length}`}</button>` : ""}`;
   // bases legais do recorte no período
@@ -3137,7 +3172,7 @@ function renderReneg() {
       ${block("Onde está a renegociação", `UF da operação nova · ${perSub}`, mapa, `Participação de cada estado no valor renegociado de ${esc(nmE)}.${quebraQ ? " Estado, programa e origem vêm por trimestre da safra; no trimestre em curso, até a data dos microdados." : ""} ${lk}`)}
       ${block("Bases legais de renegociação", `${esc(nmE)} · ${perSub}`, tabB, `Bases com ao menos R$ 100 milhões no SFN desde ${mesAno(RN.meta.desde.slice(0, 7))}; as demais (${(RN.outras || []).length} códigos) estão listadas no método, no fim da aba. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Norma de cada código pela <a href="${esc(RN.url_bases || "https://www.bcb.gov.br/htms/sicor/Base_Legal_Renegociacao.csv")}" target="_blank" rel="noopener">tabela de bases legais do SICOR</a>, Banco Central. ${lk}`)}</div>
     ${block("Perfil", `${esc(nmE)} · ${esc(rnBase(rns.bl))} · ${perSub}`, perfil, `Programa: Pronaf (código 0001), Pronamp (0050) e demais, na operação nova. Origem: a operação original pela lista de renegociações; "renegociação anterior" é dívida que já tinha sido renegociada (a base legal anterior aparece no nome). ${lk}`)}
-    ${block(`Instituições · ${esc(nmR)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `${rotBi(true)}. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro. ${lk}`)}
+    ${block(`Instituições · ${esc(nmR)}`, `${esc(rnBase(rns.bl))} · ${perSub}`, tab, `${rotBi(true)}. ${temAnt ? `A coluna ${safraLbl(Sx - 1)} é o mesmo período da safra anterior. ` : ""}Instituições com ao menos R$ 500 mil renegociados desde ${mesAno(RN.meta.desde.slice(0, 7))}. Cooperativas pelo número e nome curto do cadastro.${rns.ver === "central" ? " Por central: soma das singulares filiadas a cada central (cadastro do BC); bancos e a central como instituição ficam fora." : ""} ${lk}`)}
     <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
       <p><b>Base.</b> Microdados do SICOR, Banco Central: tabela de operações de renegociação (as operações novas, com instituição, UF, programa, emissão e vencimento) e lista de renegociações (cada contrato original, com o valor renegociado e a base legal). Operações emitidas desde ${mesAno(RN.meta.desde.slice(0, 7))}, até ${dmy(ref)}. Os microdados chegam com duas a três semanas de atraso; números divulgados pelo BC em nota à imprensa podem ir além desta data.</p>
       <p><b>Safra e período.</b> Safra de julho a junho, pela data de emissão da operação nova. Trimestres: jul–set, out–dez, jan–mar e abr–jun; semestres: jul–dez e jan–jun. A comparação é sempre com o mesmo período da safra anterior; na safra corrente, até o mesmo mês dos microdados.</p>
