@@ -1,0 +1,28 @@
+name: Diagnóstico de fontes (manual, temporário)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ranking de reclamações - arquivos com quantidade de clientes
+        run: |
+          set +e
+          for q in "ano=2026&periodicidade=MENSAL&periodo=9" "ano=2026&periodicidade=MENSAL&periodo=8" "ano=2026&periodicidade=TRIMESTRAL&periodo=3" "ano=2026&periodicidade=TRIMESTRAL&periodo=2" "ano=2025&periodicidade=SEMESTRAL&periodo=2"; do
+            for tp in "Bancos+e+financeiras" "Cooperativas"; do
+              u="https://www3.bcb.gov.br/rdrweb/rest/ext/ranking/arquivo?$q&tipo=$tp"
+              echo "=== $u"
+              curl -s -L --max-time 120 -o r.csv -w "HTTP %{http_code} bytes %{size_download}\n" "$u"
+              iconv -f latin1 -t utf8 r.csv 2>/dev/null | head -3
+              echo "linhas: $(wc -l < r.csv) | com COOP/SICOOB/SICREDI/CRESOL/UNICRED/AILOS: $(iconv -f latin1 -t utf8 r.csv 2>/dev/null | grep -ciE 'cooperativa|sicoob|sicredi|cresol|unicred|ailos')"
+              iconv -f latin1 -t utf8 r.csv 2>/dev/null | grep -iE 'cooperativa|sicoob|sicredi|cresol|unicred|ailos' | head -8
+            done
+          done
+      - name: Lista de rankings publicados
+        run: |
+          set +e
+          for u in "https://www3.bcb.gov.br/rdrweb/rest/ext/ranking/listarRankings" "https://www3.bcb.gov.br/rdrweb/rest/ext/ranking" "https://www3.bcb.gov.br/rdrweb/rest/ext/ranking/lista"; do
+            echo "=== $u"; curl -s -L --max-time 60 "$u" | head -c 1500; echo
+          done
