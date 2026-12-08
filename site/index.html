@@ -1903,7 +1903,7 @@ function safraDaInst(i) {             // soma as linhas do SICOR da instituiçã
    anos sempre entre o mesmo mês (junho contra junho). Lucro de 12 meses = os dois últimos semestres. */
 let H = null, Herr = "", carregandoH = false;
 function carregaH() { if (carregandoH) return; carregandoH = true; carregar("historico").then(d => { H = d; render(); }).catch(e => { Herr = e.message; render(); }); }
-const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira bruta (IF.data)", "val", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
+const HIND = [["at", "Ativo total", "val", "alto"], ["cart", "Carteira bruta (IF.data)", "val", "alto"], ["cli", "Clientes com crédito ativo", "cnt", "alto"], ["capt", "Captações", "val", "alto"], ["pl", "Patrimônio líquido", "val", "alto"],
   ["lucro", "Lucro ou sobras em 12 meses", "res", "alto"], ["roe", "ROE em 12 meses", "pct", "alto"], ["roa", "ROA em 12 meses", "pct", "alto"], ["solidez", "Índice de solidez (PL / ativo)", "pct", "alto"],
   ["basil", "Índice de Basileia", "pct", "alto"], ["credcapt", "Carteira sobre captações", "pct", "neutro"]];
 function hSerie(o, k) {                  // série do indicador, alinhada com H.meta.datas (null onde falta dado)
@@ -1920,21 +1920,23 @@ function hSerie(o, k) {                  // série do indicador, alinhada com H.
     return g(k, j);
   });
 }
-const hFmt = (u, v, k) => v == null || !isFinite(v) ? "—" : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
+const cntFmt = (v) => Math.abs(v) >= 1e6 ? `${nf(v / 1e6, 2)} ${EN() ? "million" : "milhões"}` : nf(v, 0);
+const cntCurto = (v) => Math.abs(v) >= 1e6 ? nf(v / 1e6, 1) + " " + UN.mi() : Math.abs(v) >= 1e4 ? nf(v / 1e3, 1) + " " + UN.mil() : nf(v, 0);
+const hFmt = (u, v, k) => v == null || !isFinite(v) ? "—" : u === "cnt" ? cntFmt(v) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
   : Math.abs(v) >= 1e6 ? `${MOE()} ${nf(v / 1e6, 2)} ${UN.tri()}` : Math.abs(v) >= 1000 ? `${MOE()} ${nf(v / 1000, 2)} ${UN.bi()}` : `${MOE()} ${nf(v, 1)} ${UN.mi()}`;   // valor já convertido
-const hCurto = (u, v, k) => v == null || !isFinite(v) ? "" : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
+const hCurto = (u, v, k) => v == null || !isFinite(v) ? "" : u === "cnt" ? cntCurto(v) : u === "pct" ? nf(v, k === "roa" ? 2 : 1) + "%" : u === "num" ? nf(v, 0)
   : Math.abs(v) >= 1e6 ? nf(v / 1e6, 2) + " " + UN.tri() : Math.abs(v) >= 1000 ? nf(v / 1000, Math.abs(v) >= 1e5 ? 0 : Math.abs(v) >= 1e4 ? 1 : 2) + " " + UN.bi() : nf(v, Math.abs(v) >= 100 ? 0 : 1) + " " + UN.mi();
 function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
-  const Dt = H.meta.datas, last = Dt.length - 1, v = sI[last], qb = H.meta.quebra_carteira || "2025-01";
+  const Dt = H.meta.datas, last = Dt.length - 1, v = sI[last], qb = k === "cli" ? "2024-12" : H.meta.quebra_carteira || "2025-01";   // clientes: salto de contagem em dez/24 no relatório 10
   // em dólar: saldos pela PTAX do fim do semestre; lucro de 12 meses pela média dos 12 meses; variações seguem em reais
   const fl = u === "res" || k === "luc", cv = (x, j) => u !== "val" && u !== "res" ? x : fxv(x, fl ? janelaM(Dt[j], 12) : Dt[j], fl ? "fluxo" : "saldo"), sC = sI.map((x, j) => x == null ? null : cv(x, j));
-  const quebra = ["cart", "credcapt"].includes(k), mesmaBase = (a, b) => !quebra || (Dt[a] >= qb) === (Dt[b] >= qb);
+  const quebra = ["cart", "credcapt", "cli"].includes(k), mesmaBase = (a, b) => !quebra || (Dt[a] >= qb) === (Dt[b] >= qb);
   const vari = (anos) => { const j = last - anos * 2; if (j < 0 || sI[j] == null || v == null || !mesmaBase(j, last)) return null;
     if (u === "pct" || u === "num") return { d: v - sI[j], t: u };
     if (sI[j] > 0 && v > 0) return { d: (v / sI[j] - 1) * 100, t: "%" };
     return u === "res" ? { d: v - sI[j], t: "R$" } : null; };          // resultado com prejuízo num dos lados: diferença em reais
-  const cagr = u === "val" ? (() => { const j = last - 10; return j >= 0 && sI[j] > 0 && v > 0 && mesmaBase(j, last) ? (Math.pow(v / sI[j], 1 / 5) - 1) * 100 : null; })() : null;
-  const fv = (x) => x == null ? (quebra ? "<span title=\"o conceito de carteira mudou em jan/25\">—</span>" : "—") : x.t === "pct" ? sgn(x.d, k === "roa" ? 2 : 1, " p.p.") : x.t === "num" ? sgn(x.d, 0, "")
+  const cagr = u === "val" || u === "cnt" ? (() => { const j = last - 10; return j >= 0 && sI[j] > 0 && v > 0 && mesmaBase(j, last) ? (Math.pow(v / sI[j], 1 / 5) - 1) * 100 : null; })() : null;
+  const fv = (x) => x == null ? (quebra ? `<span title="${k === "cli" ? "a contagem de clientes mudou de patamar em dez/24" : "o conceito de carteira mudou em jan/25"}">—</span>` : "—") : x.t === "pct" ? sgn(x.d, k === "roa" ? 2 : 1, " p.p.") : x.t === "num" ? sgn(x.d, 0, "")
     : x.t === "R$" ? `${x.d > 0 ? "+" : "−"}R$ ${Math.abs(x.d) >= 1000 ? nf(Math.abs(x.d) / 1000, 1) + " " + UN.bi() : nf(Math.abs(x.d), 0) + " " + UN.mi()}` : sgn(x.d, 0);
   const corV = (x) => x == null || melhor === "neutro" ? "flat" : cls(x.d);
   // mini gráfico: dezembro de cada ano e o último semestre
@@ -1952,7 +1954,7 @@ function cartaoAnual([k, nome, u, melhor], sI, refs, c) {
         <text x="${x.toFixed(1)}" y="${Hh - 4}" text-anchor="${n === 0 ? "start" : ult ? "end" : "middle"}" style="font-size:10px">${ult ? ym(Dt[j]) : Dt[j].slice(0, 4)}</text>`; });
     svg = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(nome)} por ano">${g}</svg>`;
   }
-  const refH = refs.map(r => { const x = r.s[last]; if (u === "val" || u === "res" || u === "num") { const j = last - 2, y = r.s[j];
+  const refH = refs.map(r => { const x = r.s[last]; if (u === "val" || u === "res" || u === "num" || u === "cnt") { const j = last - 2, y = r.s[j];
       const d = x != null && y != null ? (u === "num" ? x - y : y > 0 && x > 0 ? (x / y - 1) * 100 : null) : null; return `${esc(r.nome)} <b>${d == null ? "—" : u === "num" ? sgn(d, 0, "") : sgn(d, 0)}</b>`; }
     return `${esc(r.nome)} <b>${hFmt(u, cv(x, last), k)}</b>`; }).join("<br>");
   return `<div class="acard"><div class="acard-h"><div><div class="lbl">${esc(nome)}</div><div class="src">ref. ${ym(Dt[last])}${melhor === "alto" ? " · quanto maior, melhor" : ""}</div></div>${refH ? `<div class="acard-r">${u === "pct" ? "" : "em 1 ano<br>"}${refH}</div>` : ""}</div>
@@ -1967,7 +1969,7 @@ function blocoAnual(i, peer, peerNome, cI) {
   const cards = HIND.map(ind => { const sI = hSerie(o, ind[0]); if (sI.every(x => x == null)) return "";
     return cartaoAnual(ind, sI, refs.map(([g, nm]) => ({ nome: nm, s: hSerie(H.agg[g], ind[0]) })), cI); }).join("");
   return block(`Evolução anual · ${esc(i.curto)}`, `IF.data · dezembro de cada ano e ${ym(H.meta.ref)}${tagNovo(H.meta.novo_desde)}`, `<div class="anual">${cards}</div>`,
-    `Valores do IF.data (relatório Resumo; Basileia: patrimônio de referência sobre ativos ponderados pelo risco, relatório de capital). Variações entre o mesmo mês: 1 ano = ${ym(H.meta.datas[H.meta.datas.length - 3])} a ${ym(H.meta.ref)}; 5 anos desde ${ym(H.meta.datas[H.meta.datas.length - 11] || H.meta.datas[0])}. Média de 5 anos: taxa anual composta. Lucro de 12 meses: soma dos dois últimos semestres; ROE e ROA sobre o PL e o ativo médios do início e do fim dos 12 meses. À direita de cada cartão: o mesmo indicador do grupo de comparação e de todas as ${grande === "coop" ? "cooperativas singulares" : "instituições bancárias"}, somadas; nos valores em reais, o crescimento em 1 ano. Carteira: o conceito mudou em jan/25 (Res. CMN 4.966), por isso a linha fica tracejada e as variações que cruzam a mudança não aparecem. Quantidade de cooperados: sem fonte pública por cooperativa localizada; fica fora. <a href="${esc(H.meta.url_ifd || "https://www3.bcb.gov.br/ifdata/")}" target="_blank" rel="noopener">IF.data, Banco Central</a>.`);
+    `Valores do IF.data (relatório Resumo; Basileia: patrimônio de referência sobre ativos ponderados pelo risco, relatório de capital). Variações entre o mesmo mês: 1 ano = ${ym(H.meta.datas[H.meta.datas.length - 3])} a ${ym(H.meta.ref)}; 5 anos desde ${ym(H.meta.datas[H.meta.datas.length - 11] || H.meta.datas[0])}. Média de 5 anos: taxa anual composta. Lucro de 12 meses: soma dos dois últimos semestres; ROE e ROA sobre o PL e o ativo médios do início e do fim dos 12 meses. À direita de cada cartão: o mesmo indicador do grupo de comparação e de todas as ${grande === "coop" ? "cooperativas singulares" : "instituições bancárias"}, somadas; nos valores em reais, o crescimento em 1 ano. Carteira: o conceito mudou em jan/25 (Res. CMN 4.966), por isso a linha fica tracejada e as variações que cruzam a mudança não aparecem. Clientes com crédito ativo: pessoas e empresas com operação de crédito ativa na instituição (IF.data, relatório 10), não o total de associados ou correntistas; nas referências à direita, soma das instituições (quem tem crédito em duas conta duas vezes). Bancos: desde jun/25, quando o relatório passou a sair por conglomerado prudencial; antes, só por conglomerado financeiro, outro perímetro. Entre jun/24 e dez/24 a contagem das cooperativas sobe de patamar (mediana de +20% no semestre, contra cerca de +4% nos outros), sinal de mudança na forma de contar; a linha fica tracejada e as variações que cruzam dez/24 não aparecem. <a href="${esc(H.meta.url_ifd || "https://www3.bcb.gov.br/ifdata/")}" target="_blank" rel="noopener">IF.data, Banco Central</a>.`);
 }
 function blocoPosicoes(i) {          // posição no Brasil, no estado, no sistema e na central, no último semestre
   if (!H || !H.inst[i.id]) return "";
@@ -2009,6 +2011,11 @@ function renderFicha() {
         const op = cI ? cI.tot : s.cart, am = cI ? cI.amp : s.amp, g1 = cI ? cI.cresc : s.cresc, g2 = cI ? cI.cresc_amp : s.cresc_amp;
         return kpiBox("Operações de crédito · líquido", bi2(op, cI ? C.meta.refs.cosif : t), "", `${dt}${g1 == null ? "" : ` · ${arrow(g1)}${sgn(g1)} em 12 meses`}`, cls(g1), `balancete, conta 1600`, linBru(s, "cart", t, op, cI ? C.meta.refs.cosif : t))
           + kpiBox("Carteira ampliada · líquida", bi2(am, cI ? C.meta.refs.cosif : t), "", `${dt}${g2 == null ? "" : ` · ${arrow(g2)}${sgn(g2)} em 12 meses`}`, cls(g2), `balancete, contas 1600 + 1810`, linBru(s, "amp", t, am, cI ? C.meta.refs.cosif : t)); })()}
+      ${(() => { const n = s.cli, g = s.cli_cresc;            // IF.data rel. 10: tomadores com operação ativa (não é o total de associados ou correntistas)
+        if (!n) return kpiBox("Clientes com crédito ativo", "—", "", "sem atualização: a instituição não aparece no relatório 10 do IF.data nesta data", "flat", `${ym(t)} · IF.data, rel. 10`);
+        const pc = s.cart_ifd ? fxv(s.cart_ifd * 1e6 / n, t, "saldo") : null;       // carteira do IF.data (rel. 16) por cliente, em R$ mil
+        return kpiBox("Clientes com crédito ativo", cntFmt(n), "", `${g == null ? "" : `${arrow(g)}${sgn(g)} em 12 meses`}`, cls(g), `${ym(t)} · IF.data, rel. 10`,
+          `<table class="mini"><tbody><tr><td>Operações ativas</td><td class="num">${cntFmt(s.ops)}</td></tr><tr><td>Operações por cliente</td><td class="num">${s.ops ? nf(s.ops / n, 1) : "—"}</td></tr><tr><td>Carteira por cliente</td><td class="num">${pc == null ? "—" : `${MOE()} ${nf(pc, 1)} ${UN.mil()}`}</td></tr></tbody></table>`); })()}
       ${kv("Inadimplência > 90 dias", "inad")}
       ${kv("Ativos problemáticos (estágio 3)", "ap")}
       ${kv("Provisão sobre a carteira", "prov")}
@@ -2075,6 +2082,7 @@ function renderFicha() {
       <section class="block"><header><div class="eyebrow">Fontes e método</div><h3>Como ler a ficha</h3></header><div class="methods">
         <p>A ficha junta as bases das outras abas: IF.data (trimestral, até ${ym(P.meta.ref)}), balancetes Cosif (mensal, até ${ym(Q.meta.ref)}) e SICOR (até ${dmy(D.meta.ref)}). Os métodos de cada indicador estão nas abas Qualidade e risco, Resultados, Mapa de posicionamento e Safra.</p>
         <p><b>Dois ROEs.</b> No topo e na tabela de posição, o ROE do IF.data: lucro do último período (semestre em junho e dezembro, trimestre em março e setembro) anualizado, sobre o PL do fim do período. Na seção de resultados, o ROE dos balancetes: lucro dos últimos 12 meses sobre o PL médio. Os dois diferem quando os semestres têm resultados diferentes.</p>
+        <p><b>Clientes com crédito ativo.</b> Quantidade de clientes com operações de crédito ativas, do relatório 10 do IF.data (trimestral). Conta quem tem crédito, não o quadro de associados nem os correntistas. Carteira por cliente: carteira bruta do IF.data (relatório 16) dividida por esses clientes, na mesma data.</p>
         <p>Percentil: posição no grupo escolhido, ajustada pela direção do indicador (100 = melhor). Cooperativas incorporadas entram na incorporadora em todo o histórico. Bancos aparecem por conglomerado prudencial.</p>
         <p>Link direto desta ficha: <code>#ficha-${esc(i.id)}</code> no endereço do painel.</p></div></section>`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a ficha: ${esc(err.message)}</p>`; console.error(err); }
@@ -2718,9 +2726,33 @@ function renderVisao() {
         `Modalidades com carteira acima de R$ 0,5 bi. ${linkR("scr")}`)}
       ${blocosPorte(gN, segN)}
       ${secao("visao-sistemas", `IF.data ${ym(P.meta.ref)} · Cosif ${ym(Q.meta.ref)} · SICOR até ${dmy(D.meta.ref)}`, "Segmentos e sistemas lado a lado", "")}
+      ${blocoCooperados()}
       ${block("Indicadores agregados", "Soma das instituições de cada grupo", tabela, "ROE e eficiência em 12 meses, dos balancetes. Inadimplência, ativos problemáticos, cobertura e Basileia do IF.data. Centrais de MG e demais recortes nas abas seguintes.")}
       <section class="block"><header><div class="eyebrow">Abas</div><h3>Onde aprofundar</h3></header><div class="tabcards">${tabs.map(([l, n, d]) => `<a href="${l}" class="tabcard"><b>${n}</b><span>${d}</span></a>`).join("")}</div></section>`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
+}
+
+/* ---------- Cooperados do SNCC: Panorama do Sistema Nacional de Crédito Cooperativo (Banco Central, anual) ----------
+   Fonte: Documento 5300, contagem de CPF/CNPJ distintos (quem é associado a duas cooperativas conta uma vez). Só existe o total
+   do SNCC: o BC não publica o número de cooperados por cooperativa. Atualização manual quando sai o Panorama do ano seguinte. */
+const SNCC_COOP = { ref: "2025-12", pub: "2026", url: "https://www.bcb.gov.br/content/estabilidadefinanceira/coopcredpanorama/panorama_cooperativas_sncc_anobase_dez_2025_FINAL_comnota.pdf",
+  serie: [{ a: 2021, pf: 11.6, pj: 2.0, t: 13.6 }, { a: 2022, pf: 13.2, pj: 2.4, t: 15.6 }, { a: 2023, pf: 14.7, pj: 2.7, t: 17.3 }, { a: 2024, pf: 16.2, pj: 3.0, t: 19.2 }, { a: 2025, pf: 17.8, pj: 3.4, t: 21.2 }],
+  cresc: { t: 10.4, pf: 10.0, pj: 12.7, t4: 55.9 } };       // % do Panorama (calculados pelo BC sobre os números sem arredondar)
+function blocoCooperados() {
+  const S = SNCC_COOP, z = S.serie, u = z[z.length - 1], W = 640, H = 180, L = 40, R2 = 10, T = 22, B = 24, mx = Math.ceil(u.t / 5) * 5;
+  const Y = (v) => T + (H - T - B) * (1 - v / mx), bw = (W - L - R2) / z.length, cPF = css("--grafite") || "#2B2F33", cPJ = "#9AA3AB";
+  let g = [0, 10, 20].filter(v => v <= mx).map(v => `<line class="grid" x1="${L}" x2="${W - R2}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v, 0)}</text>`).join("");
+  z.forEach((x, k) => { const x0 = L + k * bw + bw * 0.3, w = bw * 0.4, yPF = Y(x.pf), yT = Y(x.t);
+    g += `<rect x="${x0}" y="${yPF}" width="${w}" height="${Y(0) - yPF}" fill="${cPF}" rx="2"><title>${x.a} · ${EN() ? "individuals" : "pessoas físicas"}: ${nf(x.pf, 1)} ${EN() ? "million" : "milhões"}</title></rect>
+      <rect x="${x0}" y="${yT}" width="${w}" height="${Math.max(1, yPF - yT - 2)}" fill="${cPJ}" rx="2"><title>${x.a} · ${EN() ? "companies" : "pessoas jurídicas"}: ${nf(x.pj, 1)} ${EN() ? "million" : "milhões"}</title></rect>
+      <text x="${x0 + w / 2}" y="${yT - 6}" text-anchor="middle" class="lbl-strong">${nf(x.t, 1)}</text><text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle">${t("dez")}/${String(x.a).slice(2)}</text>`; });
+  const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t("Cooperados do SNCC por ano, em milhões")}">${g}</svg>
+    <div class="legend"><span><i class="box" style="background:${cPF}"></i>${t("Pessoas físicas")}</span><span><i class="box" style="background:${cPJ}"></i>${t("Pessoas jurídicas")}</span></div>`;
+  const kp = `<div class="pair"><div><span class="eyebrow">${t("Cooperados")} · ${ym(S.ref)}</span><span class="big">${nf(u.t, 1)} ${EN() ? "million" : "milhões"}</span><span class="up">${sgn(S.cresc.t, 1)} ${t("no ano")}</span></div>
+      <div><span class="eyebrow">${t("Pessoas físicas")}</span><span class="big">${nf(u.pf, 1)} ${EN() ? "million" : "milhões"}</span><span class="up">${sgn(S.cresc.pf, 1)}</span></div>
+      <div><span class="eyebrow">${t("Pessoas jurídicas")}</span><span class="big">${nf(u.pj, 1)} ${EN() ? "million" : "milhões"}</span><span class="up">${sgn(S.cresc.pj, 1)}</span></div></div>`;
+  return block("Cooperados do SNCC", `${t("milhões de associados")} · ${t("dezembro de cada ano")} · ${t("Panorama do SNCC")} ${S.pub}`, kp + svg,
+    `Quantidade de CPF e CNPJ distintos associados a cooperativas de crédito (quem é associado a duas cooperativas conta uma vez), do Documento 5300. Em quatro anos, ${sgn(S.cresc.t4, 1)}. O Banco Central publica só o total do sistema, uma vez por ano; por cooperativa, a Ficha mostra os clientes com crédito ativo (IF.data). <a href="${esc(S.url)}" target="_blank" rel="noopener">Panorama do Sistema Nacional de Crédito Cooperativo, Banco Central</a>.`);
 }
 
 /* ===================== Aba Consignado ===================== */
@@ -3376,7 +3408,8 @@ function renderFontes() {
     ["PTAX — câmbio", "Chave R$ / US$ (todas as abas)", "Cotação de venda do dólar; fim e média de cada mês, conferida com o SGS 3698", "Diária", "1 dia", FX ? dmy(FX.meta.ref) : "escolha US$ no topo", "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes"],
     ["Focus — expectativas de mercado", "Expectativas de mercado", "Mediana das expectativas anuais de IPCA, PIB, câmbio e Selic", "Semanal", "segunda-feira", F ? dmy(F.meta.ref) : "carregue a aba", "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/aplicacao#!/recursos/ExpectativasMercadoAnuais"],
     ["Balancetes Cosif", "Perfil da carteira; Carteira rural / estoque; Resultados; Recuperação e perda; Posicionamento; Ficha", "Contas patrimoniais e de resultado por cooperativa (doc. 4010) e conglomerado prudencial (doc. 4060)", "Mensal", "~4 meses", ym(C.meta.refs.cosif), C.meta.url_cosif],
-    ["IF.data", "Quadro de indicadores; Qualidade e risco; Recuperação e perda; Posicionamento; Rankings; Ficha; Visão geral do SFN (Basileia)", "Carteira, inadimplência, ativos problemáticos, perda esperada, Basileia, lucro e DRE por instituição", "Trimestral", "~3 meses", ym(P.meta.ref), P.meta.url_ifd],
+    ["IF.data", "Quadro de indicadores; Qualidade e risco; Recuperação e perda; Posicionamento; Rankings; Ficha; Visão geral do SFN (Basileia)", "Carteira, inadimplência, ativos problemáticos, perda esperada, Basileia, lucro, DRE e clientes com crédito ativo (relatório 10) por instituição", "Trimestral", "~3 meses", ym(P.meta.ref), P.meta.url_ifd],
+    ["Panorama do SNCC", "Visão geral do SFN (cooperados)", "Cooperados do sistema cooperativo: total, pessoas físicas e jurídicas (CPF/CNPJ distintos, Documento 5300); só o total do SNCC", "Anual", "~6 meses", ym(SNCC_COOP.ref), SNCC_COOP.url],
     ["Relação de instituições em funcionamento", "Todas", "Cadastro de cooperativas e bancos, filiação a centrais", "Diária", "—", "consulta a cada rodada", "https://www.bcb.gov.br/estabilidadefinanceira/relacao_instituicoes_funcionamento"],
     ["Lista de cooperativas do Sicoob", "Nomes e números", "Número, nome e CNPJ das cooperativas e centrais do Sicoob", "Eventual", "—", "out/26", "https://www.sicoob.com.br/documents/128035770/192856421/Lista_dos_DPO-Cooperativa-Central-CCS.pdf"],
     ["Central de Demonstrações Financeiras do SFN", "Concentração da carteira; Recuperação e perda", "Notas explicativas: tabela de maiores devedores (maior, 10, 20, 50 e 100) e baixas para prejuízo (movimentação da provisão ou da carteira) por instituição; Sicoob e Sicredi pelas demonstrações combinadas, nos sites dos sistemas", "Semestral (junho e dezembro)", "60 a 90 dias", CO?.meta?.ref ? ym(CO.meta.ref) : "carregue a aba", "https://www.bcb.gov.br/estabilidadefinanceira/cdsfn"],

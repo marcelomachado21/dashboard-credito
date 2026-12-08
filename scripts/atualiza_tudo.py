@@ -99,6 +99,7 @@ def chk_posicao(n, a):
     ano = f"{int(t[:4]) - 1}{t[4:]}"
     if ano not in tri: raise AssertionError(f"falta o trimestre {ano}, base da variação em 12 meses")
     faixa(n["agg"]["sfn"][t]["basil"], 12, 25, "Basileia do SFN")
+    c = n["agg"]["coop"][t].get("cli"); faixa(c / 1e6 if c else None, 3, 40, "clientes com crédito ativo nas cooperativas (milhões, IF.data rel. 10)")
     for g, lo, hi in (("crediminas", 55, 80), ("cecremge", 40, 65)):
         k = sum(1 for i in n["inst"] if g in i["escopos"])
         if not lo <= k <= hi: raise AssertionError(f"{k} filiadas na {g}, esperado entre {lo} e {hi}")
@@ -113,6 +114,9 @@ def chk_historico(n, a):
     if len(n["inst"]) < 800: raise AssertionError(f"só {len(n['inst'])} instituições no histórico")
     at = n["agg"]["coop"]["at"][-1]; faixa(at / 1e6 if at else None, 0.4, 4.0, "ativo das cooperativas (R$ tri)")
     b = n["agg"]["sfn"]; faixa(b["pr"][-1] / b["rwa"][-1] * 100 if b["pr"][-1] and b["rwa"][-1] else None, 12, 25, "Basileia do SFN no histórico")
+    cl = n["agg"]["coop"].get("cli") or []
+    if sum(1 for x in cl if x) < len(d) - 1: raise AssertionError(f"clientes das cooperativas em {sum(1 for x in cl if x)} de {len(d)} semestres")
+    faixa(cl[-1] / 1e6 if cl and cl[-1] else None, 3, 40, "clientes com crédito ativo nas cooperativas (milhões) no histórico")
     for g, lo, hi in (("crediminas", 55, 80), ("cecremge", 40, 65)):
         k = sum(1 for x in n["agg"][g]["at"] if x is not None)
         if k < len(d) - 1: raise AssertionError(f"{g}: ativo em {k} de {len(d)} semestres")

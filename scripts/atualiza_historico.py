@@ -14,6 +14,11 @@ Gera <pasta_saida>/historico.json com os valores de junho e dezembro de cada ano
   pl   patrimônio líquido                 Resumo
   luc  lucro ou sobras do semestre        Resumo (em junho, o 1º semestre; em dezembro, o 2º)
   bas  índice de Basileia, %              instituição: PR / RWA; recorte: soma do PR / soma do RWA (relatório 5)
+  cli  clientes com operações de crédito ativas   relatório 10 (contagem). Até dez/24 o relatório só existe por conglomerado
+  ops  operações de crédito ativas                financeiro (tipo 2): as cooperativas têm o mesmo código (CNPJ) e entram desde dez/20;
+                                                  os bancos entram desde jun/25 (conglomerado prudencial), sem misturar perímetros.
+                                                  Recorte: soma das instituições (um cliente de duas instituições conta duas vezes);
+                                                  recorte com banco só a partir de jun/25.
 Cooperativas incorporadas entram na incorporadora em todos os semestres (incorporacoes.csv), como nas outras bases.
 Os recortes (escopos) e a lista de instituições vêm da base de posição publicada (posicao.json, na mesma pasta de saída).
 """
@@ -55,6 +60,13 @@ def ifvals(am, rel):
 
 
 INC = {r["cnpj_incorporada"]: r["cnpj_incorporadora"] for r in csv.DictReader(open(INCORP, encoding="utf-8"), delimiter=";")} if os.path.exists(INCORP) else {}
+def ifvals_t(am, rel, tipo):
+    d = olinda(f"IFDATA/versao/v1/odata/IfDataValores(AnoMes=@AnoMes,TipoInstituicao=@TipoInstituicao,Relatorio=@Relatorio)?@AnoMes={am}&@TipoInstituicao={tipo}&@Relatorio='{rel}'&$format=json")
+    out = collections.defaultdict(dict)
+    for x in d: out[x["CodInst"]][(x["NomeColuna"] or "").split("\n")[0].strip()] = x["Saldo"]
+    return out
+
+
 def suc(c, n=0): return suc(INC[c], n + 1) if c in INC and n < 10 else c
 
 
@@ -72,18 +84,19 @@ for am in semestres_ate(cand)[::-1][:3]:            # o semestre mais recente po
         ult = am; break
 if not ult: raise SystemExit("IF.data sem semestre publicado nas três últimas datas")
 ref = ult[:4] + "-" + ult[4:]
-if SE_MUDOU and ANT and ANT.get("meta", {}).get("ref") == ref and ANT["meta"].get("versao") == 1:
+if SE_MUDOU and ANT and ANT.get("meta", {}).get("ref") == ref and ANT["meta"].get("versao") == 2:
     print(json.dumps({"historico": "sem mudança", "ref": ref})); sys.exit(0)
 
 DATAS = semestres_ate(ult)
 TIPO = {i["id"]: i["tipo"] for i in POS["inst"]}
 POS_CART = {(i["id"], t.replace("-", "")): v.get("cart_ifd", v.get("cart")) for i in POS["inst"] for t, v in i.get("s", {}).items()}   # R$ bi, relatório 16
-CAMPOS = ["at", "cart", "capt", "pl", "luc", "pr", "rwa"]
+CAMPOS = ["at", "cart", "capt", "pl", "luc", "pr", "rwa", "cli", "ops"]
+REL10 = "202503"           # relatório 10 por conglomerado prudencial (tipo 1) desde mar/25; antes, só por conglomerado financeiro (tipo 2)
 V = collections.defaultdict(lambda: {k: [None] * len(DATAS) for k in CAMPOS})
 for j, am in enumerate(DATAS):
     for tentativa in range(3):
         try:
-            r1, r5 = ifvals(am, 1), ifvals(am, 5); break
+            r1, r5 = ifvals(am, 1), ifvals(am, 5); r10 = ifvals_t(am, 10, 1 if am >= REL10 else 2); break
         except Exception as e:
             print("IFDATA", am, "tentativa", tentativa + 1, e, file=sys.stderr); time.sleep(60)
     else:
@@ -99,9 +112,14 @@ for j, am in enumerate(DATAS):
                      ("pr", g(v1, "Patrimônio de Referência para Comparação") if g(v1, "Patrimônio de Referência para Comparação") is not None else g(v5, "Patrimônio de Referência para Comparação")),
                      ("rwa", g(v5, "Ativos Ponderados pelo Risco (RWA)")), ("cart", cart)):
             if x is not None: soma[c][k] += float(x); tem[c].add(k)
+    for cod, v10 in r10.items():                   # clientes e operações (contagem); cooperativa pelo CNPJ, banco só no perímetro prudencial
+        c = suc(cod) if TIPO.get(suc(cod)) == "coop" else cod
+        if c not in TIPO or (TIPO[c] != "coop" and am < REL10): continue
+        for k, nm in (("cli", "Quantidade de clientes com operações ativas"), ("ops", "Quantidade de operações ativas")):
+            if v10.get(nm) is not None: soma[c][k] += float(v10[nm]); tem[c].add(k)
     for c, s in soma.items():
         for k in CAMPOS:
-            if k in tem[c]: V[c][k][j] = round(s[k] / 1e6, 1)
+            if k in tem[c]: V[c][k][j] = int(s[k]) if k in ("cli", "ops") else round(s[k] / 1e6, 1)
     if am >= QUEBRA:                               # carteira desde jun/25: a do relatório 16, igual às outras abas
         for c in TIPO:
             x = POS_CART.get((c, am))
@@ -119,7 +137,8 @@ for e, ids in membros.items():
     for j in range(len(DATAS)):
         for k in CAMPOS:
             vs = [V[c][k][j] for c in ids if c in V and V[c][k][j] is not None]
-            if vs: a[k][j] = round(sum(vs), 1)
+            if k in ("cli", "ops") and DATAS[j] < REL10 and any(TIPO.get(c) != "coop" for c in ids): continue   # banco sem perímetro prudencial antes de mar/25
+            if vs: a[k][j] = int(sum(vs)) if k in ("cli", "ops") else round(sum(vs), 1)
         if a["pr"][j] is not None and a["rwa"][j]:            # Basileia só com PR e RWA das mesmas instituições
             par = [(V[c]["pr"][j], V[c]["rwa"][j]) for c in ids if c in V and V[c]["pr"][j] is not None and V[c]["rwa"][j]]
             a["pr"][j], a["rwa"][j] = round(sum(p for p, _ in par), 1), round(sum(r for _, r in par), 1)
@@ -127,13 +146,13 @@ for e, ids in membros.items():
 
 INST = {}
 for c, v in V.items():
-    o = {k: v[k] for k in ("at", "cart", "capt", "pl", "luc")}
+    o = {k: v[k] for k in ("at", "cart", "capt", "pl", "luc", "cli", "ops")}
     o["bas"] = [round(p / r * 100, 2) if p is not None and r else None for p, r in zip(v["pr"], v["rwa"])]
     if any(x is not None for x in o["at"]): INST[c] = o
 
 dts = [d[:4] + "-" + d[4:] for d in DATAS]
 novo_desde = ANT["meta"]["novo_desde"] if ANT and ANT.get("meta", {}).get("ref") == ref else HOJE.isoformat()
-out = {"meta": {"versao": 1, "ref": ref, "datas": dts, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "quebra_carteira": "2025-01",
+out = {"meta": {"versao": 2, "url_cli": "https://www3.bcb.gov.br/ifdata/", "fonte_cli": "IF.data, Banco Central: relatório 10 (Carteira de crédito ativa – quantidade de clientes e de operações)", "ref": ref, "datas": dts, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "quebra_carteira": "2025-01",
                 "unidade": "R$ mi", "url_ifd": "https://www3.bcb.gov.br/ifdata/",
                 "fonte": "IF.data, Banco Central: relatórios 1 (Resumo) e 5 (Informações de Capital), conglomerados prudenciais e instituições independentes; carteira desde jun/25 pelo relatório 16"},
        "inst": INST, "agg": AGG}

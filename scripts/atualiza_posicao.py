@@ -6,6 +6,7 @@ Uso:
 Gera <pasta_saida>/posicao.json: indicadores trimestrais por instituição (cooperativas singulares e
 conglomerados prudenciais) e por escopo, a partir de jun/2025 menos 3 trimestres (início da Res. 4.966):
 - Cosif: carteira (operações de crédito, conta 1600; ampliada, contas 1600 e 1810) e crescimento em 12 meses.
+- IF.data: clientes e operações de crédito ativos (rel. 10: cli, ops, cli_cresc).
 - IF.data: carteira do rel. 16 (cart_ifd, base de inadimplência, AP e provisão), inadimplência, ativos problemáticos, provisão e cobertura
   (rel. 2), Basileia (rel. 5), ROE, ROA, eficiência e composição da receita (rel. 1 e 4), captações.
 - Cosif (balancete do mês do trimestre): estágios 2 e 3 e participação do crédito rural na carteira.
@@ -146,7 +147,7 @@ for am in tri:
         try:
             r16 = ifvals(am, 16)
             if not r16: break
-            r1, r2, r4, r5 = ifvals(am, 1), ifvals(am, 2), ifvals(am, 4), ifvals(am, 5)
+            r1, r2, r4, r5, r10 = ifvals(am, 1), ifvals(am, 2), ifvals(am, 4), ifvals(am, 5), ifvals(am, 10)
             cad = {x["CodInst"]: x for x in olinda(f"IFDATA/versao/v1/odata/IfDataCadastro(AnoMes=@AnoMes)?@AnoMes={am}&$format=json")}
             ok = True; break
         except Exception as e:
@@ -157,7 +158,7 @@ for am in tri:
         ca = cad.get(cod, {}); nome = ca.get("NomeInstituicao") or ""
         tipo = "coop" if ca.get("Tcb") == "B3S" else "banco"
         c = suc(cod) if tipo == "coop" else cod
-        v1, v2, v4, v5 = r1.get(cod, {}), r2.get(cod, {}), r4.get(cod, {}), r5.get(cod, {})
+        v1, v2, v4, v5, v10 = r1.get(cod, {}), r2.get(cod, {}), r4.get(cod, {}), r5.get(cod, {}), r10.get(cod, {})
         g = lambda d, k: float(d.get(k) or 0)
         receita = (g(v4, "#k") - g(v4, "#f")) + g(v4, "#l") + g(v4, "#m") + g(v4, "#n") + g(v4, "#t")
         val = collections.Counter({
@@ -165,6 +166,7 @@ for am in tri:
             "bruto": abs(g(v2, "#e1")), "pe": abs(g(v2, "#e2")), "occ_bru": abs(g(v2, "#g1")), "occ_pe": abs(g(v2, "#g2")), "pr": g(v5, "#e"), "rwa": g(v5, "#j"),
             "pl": g(v1, "Patrimônio Líquido"), "ativo": g(v1, "Ativo Total"), "lucro": g(v1, "Lucro Líquido"), "capt": g(v1, "Captações"),
             "desp_adm": abs(g(v4, "#o")) + abs(g(v4, "#p")), "receita": receita, "rec_cred": g(v4, "#c"), "rec_bruta": sum(max(0.0, g(v4, k)) for k in ("#c", "#a", "#b", "#d", "#e", "#l1", "#m", "#n", "#t")),
+            "cli": g(v10, "Quantidade de clientes com operações ativas"), "ops": g(v10, "Quantidade de operações ativas"),
             "rec_tes": g(v4, "#a") + g(v4, "#b"), "rec_serv": g(v4, "#m") + g(v4, "#n") + g(v4, "#l"), "rec_out": g(v4, "#t")})
         BASE.setdefault((am, c), collections.Counter()).update(val)
         if tipo == "coop" and c not in INFO: INFO[c] = ("coop", coop.get(c, {}).get("NOME_INSTITUICAO") or nome)
@@ -223,7 +225,10 @@ def met(am, v, vant, cs, csa=None):
            "cresc_ifd": r2((cart / vant["cart"] - 1) * 100, 1) if vant and vant["cart"] > 0 and cart > 0 else None,
            "capt_cresc": r2((v["capt"] / vant["capt"] - 1) * 100, 1) if vant and vant["capt"] > 0 else None,
            "lucro": r2(v["lucro"] / 1e6, 1), "pl": r2(v["pl"] / 1e9, 3),
-           "at": r2(v["ativo"] / 1e9, 3), "capt": r2(v["capt"] / 1e9, 3)}       # ativo total e captações, R$ bi (quadro de indicadores)
+           "at": r2(v["ativo"] / 1e9, 3), "capt": r2(v["capt"] / 1e9, 3),       # ativo total e captações, R$ bi (quadro de indicadores)
+           # rel. 10: clientes com operações de crédito ativas e quantidade de operações (contagem; num recorte, soma das instituições)
+           "cli": int(v["cli"]) if v["cli"] else None, "ops": int(v["ops"]) if v["ops"] else None,
+           "cli_cresc": r2((v["cli"] / vant["cli"] - 1) * 100, 1) if vant and vant["cli"] > 0 and v["cli"] > 0 else None}
     return out
 
 inst = []
@@ -264,7 +269,7 @@ if SE_MUDOU and ANT and ANT["meta"].get("ref") == ref:
     print(json.dumps({"posicao": "sem mudança", "ref": ref})); sys.exit(0)
 novo_desde = (ANT or {}).get("meta", {}).get("novo_desde") if (ANT or {}).get("meta", {}).get("ref") == ref else HOJE.isoformat()
 out = {"meta": {"ref": ref, "trimestres": [t[:4] + "-" + t[4:] for t in validos], "atualizado": HOJE.isoformat(), "novo_desde": novo_desde,
-                "fonte_ifd": "Banco Central — IF.data (relatórios 1, 2, 4, 5 e 16)", "url_ifd": "https://www3.bcb.gov.br/ifdata/",
+                "fonte_ifd": "Banco Central — IF.data (relatórios 1, 2, 4, 5, 10 e 16)", "url_ifd": "https://www3.bcb.gov.br/ifdata/",
                 "fonte_cosif": "Banco Central — balancetes Cosif (doc. 4010 e 4060)", "url_cosif": "https://www.bcb.gov.br/estabilidadefinanceira/balancetesbalancospatrimoniais"},
        "escopos": saida_escopos(ESCOPOS, PRESENTES),
        "metricas": [{"id": a, "nome": b, "un": c, "melhor": d, "desc": e} for a, b, c, d, e in METRICAS],
