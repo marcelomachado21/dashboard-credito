@@ -218,8 +218,17 @@ def curto_coop(nome):
 sistema_de = _sis
 
 
+# instituição que saiu dos cadastros (cooperativa incorporada ou encerrada, com operações antigas no SICOR): vale a classificação já publicada
+PREV = {i["cnpj"]: i for i in (ANT or {}).get("inst", [])}
+
+
 def info(cnpj):
     c, b, k = CO.get(cnpj), BA.get(cnpj), cad.get(cnpj, {})
+    pv = PREV.get(cnpj)
+    if c is None and b is None and not k and pv and pv.get("tipo") == "coop":
+        r = {x: pv[x] for x in ("cnpj", "nome", "tipo", "uf", "sistema", "central", "curto", "numero", "cong") if x in pv}
+        r["escopos"] = ["sfn"] + [e for e in pv.get("escopos", []) if e != "sfn"]
+        return r
     nome = (c.NOME_INSTITUICAO if c is not None else b.NOME_INSTITUICAO if b is not None else k.get("NomeInstituicao") or f"CNPJ {cnpj}").strip()
     is_coop = c is not None or str(k.get("Tcb", "")).startswith("B3S")
     fil = (c.FILIACAO or "") if c is not None else ""
