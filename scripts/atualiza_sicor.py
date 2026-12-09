@@ -367,6 +367,10 @@ def calc(s, meses):
         cd[dim] = d
     pi = gb(["CNPJ_IF", "geo", "ytd", "fin"], lambda x: x.VL.sum())
     pq = gb(["CNPJ_IF", "geo"], lambda x: x.REF.nunique(), both[both.ytd == "a"])
+    # BNDES (fontes 0505 BNDES/Finame equalizada e 0506 BNDES livre) por instituição que registra a operação: "b" = [safra, mesmo ponto da anterior]
+    pb = gb(["CNPJ_IF", "geo", "ytd"], lambda x: x.VL.sum(), both[both.fonte.isin(["bndes", "bndes_eq"]) & both.ytd.isin(["a", "p"])])
+    bb = collections.defaultdict(lambda: [0.0, 0.0])
+    for (c, geo, k), v in pb.items(): bb[(c, geo)][0 if k == "a" else 1] += v
     acc = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0.0, 0.0])
     for (c, geo, k, f), v in pi.items():
         if k == "a" and f in FIDX: acc[(c, geo)][FIDX[f]] += v
@@ -376,6 +380,7 @@ def calc(s, meses):
         a = [r1(x) for x in v[:4]]; p = round(v[4] / 1e6, 1)
         if sum(a) or p:
             ie[c][geo] = {"a": a, "p": p, "q": int(pq.get((c, geo), 0))}
+            if (c, geo) in bb and (bb[(c, geo)][0] or bb[(c, geo)][1]): ie[c][geo]["b"] = [r1(bb[(c, geo)][0]), r1(bb[(c, geo)][1])]
     return cs, cd, ie
 
 

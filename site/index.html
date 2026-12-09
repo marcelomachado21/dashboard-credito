@@ -154,6 +154,7 @@ h3 { font-family: var(--f-display); font-stretch: 88%; font-weight: 700; font-si
 .lede { color: var(--muted); margin: 4px 0 0; max-width: 72ch; font-size: 0.9rem; }
 .badge-new { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-ink); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; line-height: 1.5; vertical-align: 2px; }
 .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
+.cpr-r { display: grid; grid-template-columns: 74px 1fr 128px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; } .cpr-r small { display: block; color: var(--muted); font-size: 11px; } .cpr-b i { display: block; height: 12px; border-radius: 0 4px 4px 0; } .cpr-g { margin-top: 14px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-top: 2px solid var(--ink); }
 .kpi { padding: 12px 14px 12px 0; display: grid; gap: 3px; align-content: start; min-width: 0; border-bottom: 1px solid var(--line); }
 .kpi + .kpi { padding-left: 14px; border-left: 1px solid var(--line); }
@@ -681,7 +682,7 @@ function IG(i, geo) {
   if (i._v) return i._v[geo];
   const s = S(), src = PD() ? PD().inst[i.cnpj] : i, x = src?.[geo]?.[s]; if (!x) return null;
   const prev = src?.[geo]?.[s - 1];
-  return { a: x.a, p: x.p, q: x.q, t: prev ? sum4(prev.a) : (cur() ? 0 : x.p) };
+  return { a: x.a, p: x.p, q: x.q, b: x.b, t: prev ? sum4(prev.a) : (cur() ? 0 : x.p) };
 }
 const ser = (id, geo, s) => D.serie[id]?.[geo]?.[String(s)];
 const novo = () => (Date.now() - new Date(D.meta.novo_desde + "T12:00:00")) / 864e5 <= 7;
@@ -1039,8 +1040,8 @@ function agrupaCong(list, geo) {
   return [...G.entries()].map(([k, g]) => {
     if (g.m.length === 1 && !SIST.includes(k)) return g.m[0];
     const m = g.m.slice().sort((x, y) => sum4(IG(y, geo).a) - sum4(IG(x, geo).a));
-    const z = { a: [0, 0, 0, 0], p: 0, t: 0, q: 0 };
-    m.forEach(i => { const v = IG(i, geo); v.a.forEach((x, j) => z.a[j] += x); z.p += v.p; z.t += v.t; z.q += v.q; });
+    const z = { a: [0, 0, 0, 0], p: 0, t: 0, q: 0, b: [0, 0] };
+    m.forEach(i => { const v = IG(i, geo); v.a.forEach((x, j) => z.a[j] += x); z.p += v.p; z.t += v.t; z.q += v.q; if (v.b) { z.b[0] += v.b[0]; z.b[1] += v.b[1]; } });
     const coops = m.filter(i => i.tipo === "coop").length, bancos = m.length - coops;
     const sis = SIST.includes(k);
     const nome = sis ? `Conglomerado ${D.meta.cong_nomes[k]}` : `${m[0].curto} (conglomerado)`;
@@ -1053,12 +1054,30 @@ function agrupaCentral(list, geo) {
   const G = new Map();
   list.filter(i => i.tipo === "coop").forEach(i => { const c = (i.escopos || []).find(e => ehCentral(e)) || ((i.escopos || []).includes("solteiras") ? "solteiras" : null);
     if (!c) return; if (!G.has(c)) G.set(c, []); G.get(c).push(i); });
-  return [...G.entries()].map(([k, m]) => { const z = { a: [0, 0, 0, 0], p: 0, t: 0, q: 0 };
-    m.forEach(i => { const v = IG(i, geo); if (!v) return; v.a.forEach((x, j) => z.a[j] += x); z.p += v.p; z.t += v.t; z.q += v.q; });
+  return [...G.entries()].map(([k, m]) => { const z = { a: [0, 0, 0, 0], p: 0, t: 0, q: 0, b: [0, 0] };
+    m.forEach(i => { const v = IG(i, geo); if (!v) return; v.a.forEach((x, j) => z.a[j] += x); z.p += v.p; z.t += v.t; z.q += v.q; if (v.b) { z.b[0] += v.b[0]; z.b[1] += v.b[1]; } });
     const r = RECORTES.get(k) || {};
     return { cnpj: "ce-" + k, curto: k === "solteiras" ? "Cooperativas solteiras (sem central)" : r.nome || k, nome: `${m.length} singular${m.length > 1 ? "es" : ""}`, tipo: "coop", uf: r.uf || "", grupo: m, centralId: k, corC: rCor(k), _v: { [geo]: z } }; });
 }
 function ranking() { return `<section class="block" id="rank"></section>`; }
+/* ---------- BNDES no crédito rural: fontes 0505 (BNDES/Finame equalizada) e 0506 (BNDES livre), por quem registra a operação no SICOR ---------- */
+function renderBndes(list, geo, verCen, verC) {
+  const el = $("#bndes"); if (!el) return;
+  const t = (PD() ? PD().cortes : D.cortes).fonte?.[String(S())]?.[st.esc]?.[st.geo] || {};
+  const tot = Object.values(t).reduce((s2, [a]) => s2 + a, 0), eq = t.bndes_eq || [0, 0], lv = t.bndes || [0, 0], ba = eq[0] + lv[0], bp = eq[1] + lv[1];
+  const hdr = `<header><div class="eyebrow">${esc(escopo(st.esc).nome)} · ${geoNome()} · ${refTxt()} · SICOR</div><h3>BNDES no crédito rural ${perNo()} ${safraLbl(S())}</h3></header>`;
+  if (!ba && !bp) { el.innerHTML = hdr + `<p class="empty">Sem operações com fonte BNDES neste recorte e período.</p>`; return; }
+  const g = pct(ba, bp), kp = `<div class="kpis k3">
+    ${kpiBox("Contratado com fonte BNDES", brl(ba, 1), "", `${tot ? nf(ba / tot * 100, 1) + "% da contratação do recorte" : ""}${g == null ? "" : ` · ${arrow(g)}${sgn(g)} contra ${pontoTxt()}`}`, cls(g), `${refTxt()} · SICOR`)}
+    ${kpiBox("BNDES equalizado", brl(eq[0], 1), "", `BNDES/Finame, fonte 0505${pct(eq[0], eq[1]) == null ? "" : ` · ${sgn(pct(eq[0], eq[1]))}`}`, "flat", "SICOR")}
+    ${kpiBox("BNDES não equalizado", brl(lv[0], 1), "", `BNDES livre, fonte 0506${pct(lv[0], lv[1]) == null ? "" : ` · ${sgn(pct(lv[0], lv[1]))}`}`, "flat", "SICOR")}</div>`;
+  const rows0 = list.map(i => { const v = IG(i, geo) || {}, b = v.b || [0, 0]; return { i, b: b[0], bp: b[1], a: sum4(v.a || [0, 0, 0, 0]) }; }).filter(x => x.b > 0).sort((x, y) => y.b - x.b);
+  const sb = rows0.reduce((s2, x) => s2 + x.b, 0), mx = rows0.length ? rows0[0].b : 1, lim = st.rkN || 25;
+  const rows = rows0.slice(0, lim).map((x, k) => { const i = x.i, c = i.corC ? i.corC : instCor(i.grupo ? i.grupo[0] : i), gv = pct(x.b, x.bp);
+    return `<tr><td class="num">${k + 1}</td><td><b>${esc(i.curto)}</b>${i.nome && i.grupo ? `<small>${esc(i.nome)}</small>` : ""}</td><td class="num">${brl(x.b, 1)}</td><td class="bar-cell"><span class="b" style="width:calc(${x.b / mx * 100}% - 8px);background:${cor(c)}"></span></td><td class="num">${nf(x.b / ba * 100, 1)}%</td><td class="num">${x.a ? nf(x.b / x.a * 100, 1) + "%" : "—"}</td><td class="num ${cls(gv)}">${gv == null ? "—" : sgn(gv)}</td></tr>`; }).join("");
+  el.innerHTML = hdr + kp + `<div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>${verCen ? "Central" : verC ? "Conglomerado ou instituição" : "Instituição que registra"}</th><th class="num">BNDES</th><th></th><th class="num">Part. no BNDES</th><th class="num">% da própria contratação</th><th class="num">Var.</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="meta">Operações de crédito rural com fonte BNDES no SICOR (0505 BNDES/Finame equalizada e 0506 BNDES livre), pela instituição que registra a operação, nos mesmos filtros do ranking acima (recorte, estado, período e tipo de instituição), todas as finalidades. No Sicoob e no Sicredi, as operações BNDES das cooperativas são registradas pelo banco cooperativo (Banco Sicoob, Banco Sicredi), agente credenciado do BNDES; a cooperativa co-obrigada não é identificada na base pública. Aparecem no próprio CNPJ só as cooperativas que registram direto. ${rows0.length} com BNDES no período; ${refTxt()} contra ${pontoTxt()}. ${fonteLink()}</div>`;
+}
 function renderRanking() {
   const el = $("#rank"); if (!el) return;
   const geo = st.geo, tot = val(comp("sfn", geo).a), totP = sum4(comp("sfn", geo).p.slice(0, 4).concat([])) ;
@@ -1069,6 +1088,7 @@ function renderRanking() {
   else { if (verC) list = agrupaCong(list, geo);
     if (st.rkTipo !== "todos") list = list.filter(i => (st.rkTipo === "coop") === (i.tipo === "coop")); }
   const v = (i) => st.fin === "all" ? sum4(IG(i, geo).a) : IG(i, geo).a[FIDX[st.fin]];
+  renderBndes(list, geo, verCen, verC);
   list = list.map(i => ({ i, a: v(i), p: IG(i, geo).p, t: IG(i, geo).t, q: IG(i, geo).q, g: st.fin === "all" ? pct(sum4(IG(i, geo).a), IG(i, geo).p) : null }))
     .filter(x => x.a > 0 || x.p > 0);
   list.forEach((x, k) => x.pos = k);
@@ -1140,7 +1160,7 @@ function renderSafra() {
       ${participacao() ? `<div class="solo">${mapaInst()}</div>` : ""}
       <div class="grid2">${corteTabela("prog", PROG, "Por programa", `${escopo(st.esc).nome} · ${geoNome()}`)}${corteTabela("porte", PORTE, "Por porte do produtor", `${escopo(st.esc).nome} · ${geoNome()} · categoria do emitente`)}</div>
       <div class="grid2">${corteTabela("fonte", FONTE, "Por fonte de recursos", `${escopo(st.esc).nome} · ${geoNome()}`)}${corteTabela("prod", null, `Principais produtos · ${geoNome()}`, `${escopo(st.esc).nome} · custeio, investimento e demais finalidades`)}</div>
-      ${ranking()}${notas()}`;
+      ${ranking()}<section class="block" id="bndes"></section>${notas()}`;
     st.esc = escR;
     renderRanking();
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
@@ -2791,6 +2811,39 @@ function blocoCooperados() {
     `Quantidade de CPF e CNPJ distintos associados a cooperativas de crédito (quem é associado a duas cooperativas conta uma vez), do Documento 5300. Em quatro anos, ${sgn(S.cresc.t4, 1)}. O Banco Central publica só o total do sistema, uma vez por ano; por cooperativa, a Ficha mostra os clientes com crédito ativo (IF.data). <a href="${esc(S.url)}" target="_blank" rel="noopener">Panorama do Sistema Nacional de Crédito Cooperativo, Banco Central</a>.`);
 }
 
+/* ---------- CPR no financiamento do agro: boletins do Mapa (registradoras B3, CERC e CRDC) e Panorama do SNCC ----------
+   Publicações em PDF, sem série que a rotina leia: atualização manual a cada boletim. Valores em R$ bilhões, como publicados.
+   CPR física e financeira juntas (os boletins não separam) e sem dado por instituição credora. */
+const CPR_AGRO = {
+  url: "https://www.gov.br/agricultura/pt-br/assuntos/politica-agricola/boletim-de-financas-privadas-do-agro/boletim-de-financas-privadas-do-agro",
+  estoque: [["2021-12", 117.92], ["2022-12", 233.09], ["2023-12", 302.14], ["2024-12", 475.65], ["2025-12", 562.90]],   // boletim jan/2026 (mesma edição, série revisada)
+  ult: { d: "2026-09", v: 597, ed: "boletim set/2026" },
+  reg_jd: [["2023/24", 126.88], ["2024/25", 217.24], ["2025/26", 210.81]],            // registros jul–dez de cada safra, boletim jan/2026
+  reg_js: [["2025/26", 105.64, "boletim set/2025"], ["2026/27", 98, "boletim set/2026"]],   // registros jul–set, cada um como publicado na sua edição
+  emp: { per: "jul a set/26", cpr: 50.3, tot: 107.1, pct: 46.9, url: "https://www.gov.br/agricultura/pt-br/assuntos/noticias/credito-rural-para-a-agricultura-empresarial-soma-r-107-1-bilhoes-nos-tres-primeiros-meses-da-safra-2026-2027/Boletim_Credito_Rural_EmpresarialSemPronaf_Safra20262027_JulSet2026_3oBoletim3.pdf" },
+  sncc: { d: "2025-12", v: 61.5, g: 12.4, ap: 4.3 }
+};
+function blocoCPR() {
+  const C2 = CPR_AGRO, bi = (v) => `${nf(v, 1)} ${UN.bi()}`, fxs = (v, d) => fxv(v * 1000, d, "saldo") / 1000;
+  // fluxos: PTAX média de cada mês do período (jul a dez ou jul a set da safra)
+  const mesesSf = (sf, n) => Array.from({ length: n }, (_, k) => `${sf.slice(0, 4)}-${String(7 + k).padStart(2, "0")}`), fxf = (v, sf, n) => fxv(v * 1000, mesesSf(sf, n), "fluxo") / 1000;
+  const est = C2.estoque.concat([[C2.ult.d, C2.ult.v]]), mx = Math.max(...est.map(x => fxs(x[1], x[0])));
+  const barra = (lbl, v, w, c, extra = "") => `<div class="cpr-r"><span>${lbl}</span><div class="cpr-b"><i style="width:${Math.max(1, w)}%;background:${c}"></i></div><span class="num">${MOE()} ${bi(v)}${extra}</span></div>`;
+  const g1 = est.map(([d, v], k) => barra(ym(d), fxs(v, d), fxs(v, d) / mx * 100, k === est.length - 1 ? "var(--muted)" : cor("#2B2F33"))).join("");
+  const mr = Math.max(...C2.reg_jd.map(x => fxf(x[1], x[0], 6)), ...C2.reg_js.map(x => fxf(x[1], x[0], 3)));
+  const g2 = C2.reg_jd.map(([sf, v]) => barra(sf, fxf(v, sf, 6), fxf(v, sf, 6) / mr * 100, cor("#2B2F33"))).join("");
+  const g3 = C2.reg_js.map(([sf, v, ed], k) => barra(sf, fxf(v, sf, 3), fxf(v, sf, 3) / mr * 100, k ? cor("#00AE9D") : cor("#2B2F33"), `<small>${ed}</small>`)).join("");
+  const kp = `<div class="kpis">
+    ${kpiBox("Estoque de CPR registradas", MOE() + " " + bi(fxs(C2.ult.v, C2.ult.d)), "", `${ym(C2.ult.d)} · Mapa (B3, CERC e CRDC)`, "flat", C2.ult.ed)}
+    ${kpiBox(`Novas CPR · safra ${C2.reg_js[1][0]}`, MOE() + " " + bi(fxf(C2.reg_js[1][1], C2.reg_js[1][0], 3)), "", `jul a set · na safra ${C2.reg_js[0][0]}, ${MOE()} ${bi(fxf(C2.reg_js[0][1], C2.reg_js[0][0], 3))} no mesmo trimestre`, "flat", "Mapa, registros")}
+    ${kpiBox("CPR na agricultura empresarial", nf(C2.emp.pct, 1), "%", `${MOE()} ${bi(fxf(C2.emp.cpr, "2026/27", 3))} de ${MOE()} ${bi(fxf(C2.emp.tot, "2026/27", 3))} · ${C2.emp.per} · sem Pronaf`, "flat", "Mapa, boletim de desempenho")}
+    ${kpiBox("Carteira de CPR das cooperativas", MOE() + " " + bi(fxs(C2.sncc.v, C2.sncc.d)), "", `${ym(C2.sncc.d)} · ${sgn(C2.sncc.g, 1)} no ano · ativos problemáticos ${nf(C2.sncc.ap, 1)}%`, "flat", "Panorama do SNCC")}</div>`;
+  return block("CPR no financiamento do agro", `Cédula de Produto Rural registrada · mercado todo · ${MOE()} bilhões`, kp + `<div class="grid2 cpr-g">
+      <div><div class="eyebrow">Estoque em dezembro e último dado</div>${g1}</div>
+      <div><div class="eyebrow">Novas CPR por safra · julho a dezembro</div>${g2}<div class="eyebrow" style="margin-top:12px">Julho a setembro</div>${g3}</div></div>`,
+    `CPR física e financeira somadas (os boletins não separam) e sem dado por instituição credora: a CPR não passa pelo SICOR. Estoque e registros: <a href="${esc(C2.url)}" target="_blank" rel="noopener">Boletim de Finanças Privadas do Agro, Mapa</a>, com dados das registradoras B3, CERC e CRDC; série de dezembro da edição de jan/2026; o último ponto e os registros de jul a set vêm da edição indicada, sem revisão posterior. Participação na agricultura empresarial: <a href="${esc(C2.emp.url)}" target="_blank" rel="noopener">Boletim de Desempenho do Crédito Rural, Mapa</a> (SICOR e registradoras). Cooperativas: <a href="${esc(SNCC_COOP.url)}" target="_blank" rel="noopener">Panorama do SNCC, Banco Central</a> (SCR). Atualização manual a cada boletim.`);
+}
+
 /* ===================== Aba Consignado ===================== */
 function renderConsig() {
   if (!precisa(["carteira", "risco"])) { esperando(Cerr || Rerr ? "Alguma base não carregou. Recarregue a página." : "Carregando as séries de consignado…"); return; }
@@ -3264,6 +3317,7 @@ function renderRuralSFN() {
       <p class="lede">Estoque, inadimplência, atraso e concessões do crédito rural no SFN, por segmento (bancos e cooperativas) e por UF do tomador. A contratação por instituição está na aba <a href="#safra">Safra de crédito rural / contratações</a>; o estoque de cada sistema, central ou cooperativa, na aba <a href="#rural">Carteira rural / estoque</a>.</p></div>
       ${ctrl}
       ${kp}
+      ${blocoCPR()}
       <div class="grid2">${block(`Inadimplência acima de 90 dias · ${cN}`, `${gN} · mensal`, tsChart(mk("inad"), { unit: "%", fmt: v => nf(v, 1), label: "Inadimplência rural" }), `% da carteira rural · ${linkR("scr")}`)}
         ${block(`Atraso de 15 a 90 dias · ${cN}`, `${gN} · antecipa a inadimplência`, tsChart(mk("a15"), { unit: "%", fmt: v => nf(v, 1), label: "Atraso rural" }), `% da carteira rural · ${linkR("scr")}`)}</div>
       ${block(`Carteira rural por finalidade · ${gN}`, `SCR.data · ${ym(R.scr.ref)} · saldo e inadimplência acima de 90 dias`, `<div class="tbl-wrap"><table><thead><tr><th>Finalidade</th><th class="num">Saldo SFN</th><th class="num">Inad. SFN</th><th class="num">Saldo coop.</th><th class="num">Inad. coop.</th><th class="num">Saldo bancos</th><th class="num">Inad. bancos</th></tr></thead><tbody>${finRows}</tbody></table></div>`, `Modalidade "financiamentos rurais" do SCR.data, por submodalidade. UF do tomador. ${linkR("scr")}`)}
@@ -3450,6 +3504,8 @@ function renderFontes() {
     ["Focus — expectativas de mercado", "Expectativas de mercado", "Mediana das expectativas anuais de IPCA, PIB, câmbio e Selic", "Semanal", "segunda-feira", F ? dmy(F.meta.ref) : "carregue a aba", "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/aplicacao#!/recursos/ExpectativasMercadoAnuais"],
     ["Balancetes Cosif", "Perfil da carteira; Carteira rural / estoque; Resultados; Recuperação e perda; Posicionamento; Ficha", "Contas patrimoniais e de resultado por cooperativa (doc. 4010) e conglomerado prudencial (doc. 4060)", "Mensal", "~4 meses", ym(C.meta.refs.cosif), C.meta.url_cosif],
     ["IF.data", "Quadro de indicadores; Qualidade e risco; Recuperação e perda; Posicionamento; Rankings; Ficha; Visão geral do SFN (Basileia)", "Carteira, inadimplência, ativos problemáticos, perda esperada, Basileia, lucro, DRE e clientes com crédito ativo (relatório 10) por instituição", "Trimestral", "~3 meses", ym(P.meta.ref), P.meta.url_ifd],
+    ["Boletim de Finanças Privadas do Agro (Mapa)", "Crédito rural no SFN (CPR)", "Estoque e registros de CPR (física e financeira), das registradoras B3, CERC e CRDC; sem dado por instituição", "Mensal", "~2 semanas", ym(CPR_AGRO.ult.d), CPR_AGRO.url],
+    ["Boletim de Desempenho do Crédito Rural (Mapa)", "Crédito rural no SFN (CPR)", "Participação da CPR no crédito à agricultura empresarial (sem Pronaf)", "Mensal", "~1 mês", "set/26", CPR_AGRO.emp.url],
     ["Panorama do SNCC", "Visão geral do SFN (cooperados)", "Cooperados do sistema cooperativo: total, pessoas físicas e jurídicas (CPF/CNPJ distintos, Documento 5300); só o total do SNCC", "Anual", "~6 meses", ym(SNCC_COOP.ref), SNCC_COOP.url],
     ["Relação de instituições em funcionamento", "Todas", "Cadastro de cooperativas e bancos, filiação a centrais", "Diária", "—", "consulta a cada rodada", "https://www.bcb.gov.br/estabilidadefinanceira/relacao_instituicoes_funcionamento"],
     ["Lista de cooperativas do Sicoob", "Nomes e números", "Número, nome e CNPJ das cooperativas e centrais do Sicoob", "Eventual", "—", "out/26", "https://www.sicoob.com.br/documents/128035770/192856421/Lista_dos_DPO-Cooperativa-Central-CCS.pdf"],
