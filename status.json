@@ -1,0 +1,98 @@
+{
+ "verificado_em": "2026-12-09T01:30:43+00:00",
+ "forcado": true,
+ "segundos": 396,
+ "bases": {
+  "safra": {
+   "segundos": 396,
+   "saida": "{\"safra\": \"2026-11-30\", \"instituicoes\": 448, \"kb\": 2047, \"digitais\": [\"BTG Pactual\", \"C6\", \"Inter\"], \"sem_empreendimento\": 0}",
+   "verificado": "2026-12-09",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 8,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 233,
+   "saida": "{\"risco\": \"sem mudan\\u00e7a\", \"refs\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-06\"}}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-06"
+   }
+  },
+  "posicao": {
+   "segundos": 158,
+   "saida": "{\"posicao\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "historico": {
+   "segundos": 1,
+   "saida": "{\"historico\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "resultados": {
+   "segundos": 18,
+   "saida": "{\"resultados\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 46,
+   "saida": "{\"carteira\": \"sem mudan\\u00e7a\", \"refs\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 4,
+   "saida": "{\"focus\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-04\"}",
+   "verificado": "2026-12-08",
+   "situacao": "sem mudança",
+   "ref": "2026-12-04"
+  },
+  "cambio": {
+   "segundos": 1,
+   "saida": "{\"cambio\": \"2026-12-08\", \"meses\": 95, \"ult\": 5.7726}",
+   "verificado": "2026-12-08",
+   "situacao": "atualizado",
+   "ref": "2026-12-08"
+  },
+  "territorio": {
+   "segundos": 983,
+   "saida": "{\"territorio\": \"2026-10\", \"ufs_ok\": 27, \"ufs_mantidas\": [], \"linhas\": 1583038}",
+   "verificado": "2026-12-08",
+   "situacao": "atualizado",
+   "ref": "2026-10"
+  },
+  "concentracao": {
+   "segundos": 10,
+   "saida": "concentração: 0 documentos nesta rodada (0 com erro), 0 pendentes, ref 2026-06, 0 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'sem_doc': 15, 'pendente': 319}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'sem_doc': 22, 'pendente': 3",
+   "verificado": "2026-12-07",
+   "situacao": "reprovado",
+   "motivo": "AssertionError: menos pontos publicados que na versão anterior",
+   "ref": "2026-06"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-09",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-09"
+}
