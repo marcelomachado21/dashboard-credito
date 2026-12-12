@@ -1,0 +1,100 @@
+{
+ "verificado_em": "2026-12-12T03:24:23+00:00",
+ "forcado": false,
+ "segundos": 7285,
+ "bases": {
+  "safra": {
+   "segundos": 1,
+   "saida": "{\"safra\": \"sem mudan\\u00e7a\", \"last_modified\": \"Wed, 09 Dec 2026 14:11:36 GMT\"}",
+   "verificado": "2026-12-12",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 8,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-12",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 3225,
+   "saida": "{\"risco\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-06\"}, \"kb\": 1123}",
+   "verificado": "2026-12-12",
+   "situacao": "atualizado",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-06"
+   }
+  },
+  "posicao": {
+   "segundos": 3600,
+   "saida": "tempo esgotado (60 min)",
+   "verificado": "2026-12-12",
+   "situacao": "falhou",
+   "motivo": "tempo esgotado (60 min)",
+   "ref": "2026-06"
+  },
+  "historico": {
+   "segundos": 320,
+   "saida": "",
+   "verificado": "2026-12-12",
+   "situacao": "falhou",
+   "motivo": "RuntimeError: IFDATA/versao/v1/odata/IfDataValores(AnoMes=@AnoMes,TipoInstituicao=@TipoInstituicao,Relatorio=@Relatorio)?@AnoMes=202606&@TipoInstituicao=1&@Relatorio='1'&$top=5&$format=json: HTTP Error 500: Internal Server Error",
+   "ref": "2026-06"
+  },
+  "resultados": {
+   "segundos": 55,
+   "saida": "{\"resultados\": \"2026-09\", \"meses\": 21, \"instituicoes\": 903, \"kb\": 5333}",
+   "verificado": "2026-12-12",
+   "situacao": "atualizado",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 67,
+   "saida": "{\"carteira\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}, \"instituicoes\": 844, \"erros\": [], \"kb\": 938}",
+   "verificado": "2026-12-12",
+   "situacao": "atualizado",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 4,
+   "saida": "{\"focus\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-04\"}",
+   "verificado": "2026-12-12",
+   "situacao": "sem mudança",
+   "ref": "2026-12-04"
+  },
+  "cambio": {
+   "segundos": 1,
+   "saida": "{\"cambio\": \"2026-12-11\", \"meses\": 95, \"ult\": 5.7407}",
+   "verificado": "2026-12-12",
+   "situacao": "atualizado",
+   "ref": "2026-12-11"
+  },
+  "territorio": {
+   "segundos": 983,
+   "saida": "{\"territorio\": \"2026-10\", \"ufs_ok\": 27, \"ufs_mantidas\": [], \"linhas\": 1583038}",
+   "verificado": "2026-12-08",
+   "situacao": "atualizado",
+   "ref": "2026-10"
+  },
+  "concentracao": {
+   "segundos": 10,
+   "saida": "concentração: 0 documentos nesta rodada (0 com erro), 0 pendentes, ref 2026-06, 0 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'sem_doc': 15, 'pendente': 319}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'sem_doc': 22, 'pendente': 3",
+   "verificado": "2026-12-07",
+   "situacao": "reprovado",
+   "motivo": "AssertionError: menos pontos publicados que na versão anterior",
+   "ref": "2026-06"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-12",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-12"
+}
