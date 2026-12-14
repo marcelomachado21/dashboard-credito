@@ -8,6 +8,9 @@ Não há corte por instituição nessa base; a comercialização só é publicad
 Uma UF por vez. UF cuja consulta falhar mantém o arquivo anterior e fica marcada em meta.ufs (situacao "mantido").
 territorio.json: Brasil por UF (mesma estrutura dos municípios, com a UF no lugar do município) e a situação de cada UF.
 territorio_uf/<UF>.json: municípios da UF, regiões do IBGE (scripts/ibge_regioes_br.csv).
+Taxa: as duas tabelas trazem a fonte de recursos (cdFonteRecurso, conferido na resposta da API). Cada arquivo leva também "tx":
+{"c": {...}, "l": {...}} com os mesmos campos (mun, mun_p, prod, prog, mensal) só da taxa controlada ou só da livre, pelo critério
+de atualiza_sicor.py (livre = 0402, 0850, 0303, 0430, 0506, 0405; 0900 fora; demais, controlada).
 Uso: python3 -I scripts/atualiza_territorio.py <pasta_bruta> <pasta_saida> [--se-mudou]
 """
 import json, os, sys, time, datetime, urllib.request, urllib.parse, collections, csv
@@ -151,7 +154,16 @@ def agrega(cus, inv, chave):
 
 os.makedirs(DIRUF, exist_ok=True)
 ufs_meta, uf_de, LINHAS = {}, {}, [0]
-BR = {"mun": {}, "mun_p": {}, "prod": {}, "prog": {}, "mensal": {str(S - 1): [0.0] * 12, str(S): [0.0] * 12}}
+TX_LIVRE = {"0402", "0850", "0303", "0430", "0506", "0405"}
+txd = lambda x: "l" if x.get("cdFonteRecurso") in TX_LIVRE else "x" if x.get("cdFonteRecurso") == "0900" else "c"
+novoBR = lambda: {"mun": {}, "mun_p": {}, "prod": {}, "prog": {}, "mensal": {str(S - 1): [0.0] * 12, str(S): [0.0] * 12}}
+BR = novoBR(); BRTX = {"c": novoBR(), "l": novoBR()}
+SEM_FONTE = [0]
+
+
+def soma_br(dst, b):
+    for k in ("mun", "mun_p", "prod", "prog"): dst[k].update(b[k])
+    for s_, v in b["mensal"].items(): dst["mensal"][s_] = [round(p + q, 3) for p, q in zip(dst["mensal"][s_], v)]
 
 
 def processa(c, cus, inv):
@@ -166,6 +178,11 @@ def processa(c, cus, inv):
         k = str(x.get("codIbge") or "")[:7] if j == 0 else cad.get(str(x.get("cdMunicipio")), "")
         return k if k.startswith(pre) else None
     a = agrega(cus, inv, chave)
+    SEM_FONTE[0] += sum(1 for x in cus + inv if not x.get("cdFonteRecurso"))
+    sub = {t: ([x for x in cus if txd(x) == t], [x for x in inv if txd(x) == t]) for t in ("c", "l")}
+    atx = {}
+    for t, (cs_, iv_) in sub.items():
+        z = agrega(cs_, iv_, chave); z.pop("sem_municipio_pct", None); atx[t] = z
     regs = {k: {kk: v for kk, v in r.items() if kk != "uf"} for k, r in REG.items() if r["uf"] == uf}
     if len(a["mun"]) < 0.4 * len(regs) and uf not in ("DF", "AP", "RR", "AM", "AC"):
         ERROS[c] = f"só {len(a['mun'])} de {len(regs)} municípios com operação"; return
@@ -177,13 +194,12 @@ def processa(c, cus, inv):
     d = {"meta": {"uf": uf, "ref": REF, "safra": S, "mes_limite": LIM, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde,
                   "sem_municipio_pct": a.pop("sem_municipio_pct"), "campos": ["custeio_a", "invest_a", "custeio_p", "invest_p", "custeio_t", "invest_t"],
                   "fonte": "Banco Central — Matriz de Dados do Crédito Rural (SICOR), custeio e investimento por município", "url": URL},
-         "mun_reg": regs, **a}
+         "mun_reg": regs, **a, "tx": atx}
     with open(os.path.join(DIRUF, uf + ".json.tmp"), "w") as fh: json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     os.replace(os.path.join(DIRUF, uf + ".json.tmp"), os.path.join(DIRUF, uf + ".json"))
     ufs_meta[uf] = {"situacao": "ok", "ref": REF, "municipios": len(d["mun"])}
-    b = agrega(cus, inv, lambda x, j: uf)                        # a UF inteira, para o mapa do Brasil
-    for k in ("mun", "mun_p", "prod", "prog"): BR[k].update(b[k])
-    for s_, v in b["mensal"].items(): BR["mensal"][s_] = [round(p + q, 3) for p, q in zip(BR["mensal"][s_], v)]
+    soma_br(BR, agrega(cus, inv, lambda x, j: uf))              # a UF inteira, para o mapa do Brasil
+    for t, (cs_, iv_) in sub.items(): soma_br(BRTX[t], agrega(cs_, iv_, lambda x, j: uf))
     LINHAS[0] += len(cus) + len(inv)
 
 
@@ -215,12 +231,15 @@ for uf, m in ufs_meta.items():
     if m["situacao"] == "mantido" and ANT:
         for k in ("mun", "mun_p", "prod", "prog"):
             if uf in ANT.get(k, {}): br[k][uf] = ANT[k][uf]
+            for t in ("c", "l"):
+                if uf in (ANT.get("tx") or {}).get(t, {}).get(k, {}): BRTX[t][k][uf] = ANT["tx"][t][k][uf]
 out = {"meta": {"ref": REF, "safra": S, "mes_limite": LIM, "atualizado": HOJE.isoformat(),
                 "novo_desde": (ANT or {}).get("meta", {}).get("novo_desde") if (ANT or {}).get("meta", {}).get("ref") == REF else HOJE.isoformat(),
                 "ufs": dict(sorted(ufs_meta.items())), "cod_uf": {c: uf_de.get(c, COD_UF[c]) for c in COD_UF if uf_de.get(c, COD_UF[c])},
                 "campos": ["custeio_a", "invest_a", "custeio_p", "invest_p", "custeio_t", "invest_t"],
                 "fonte": "Banco Central — Matriz de Dados do Crédito Rural (SICOR), custeio e investimento por município", "url": URL},
-       "mun": br["mun"], "mun_p": br["mun_p"], "prod": br["prod"], "prog": br["prog"], "mensal": br["mensal"]}
+       "mun": br["mun"], "mun_p": br["mun_p"], "prod": br["prod"], "prog": br["prog"], "mensal": br["mensal"], "tx": BRTX}
+if SEM_FONTE[0] > 0.01 * max(LINHAS[0], 1): raise RuntimeError(f"{SEM_FONTE[0]} registros sem cdFonteRecurso: a API mudou o campo")
 tmp = OUTFILE + ".tmp"
 json.dump(out, open(tmp, "w"), ensure_ascii=False, separators=(",", ":"))
 os.replace(tmp, OUTFILE)

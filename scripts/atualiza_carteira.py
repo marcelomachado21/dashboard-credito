@@ -79,6 +79,16 @@ SGS = {
     "20642": ("PJ livres — capital de giro", "conc_pj"), "20656": ("PJ livres — cartão de crédito", "conc_pj"),
     "21148": ("Inadimplência rural PF total", "inad_rural"), "21146": ("Inadimplência rural PF — taxas de mercado", "inad_rural"),
     "21147": ("Inadimplência rural PF — taxas reguladas", "inad_rural"), "21136": ("Inadimplência rural PJ total", "inad_rural"),
+    # crédito rural por tipo de taxa (recursos direcionados): taxas reguladas × taxas de mercado. Títulos conferidos no portal de dados abertos do BC.
+    # PJ concessões a taxas de mercado não entra por código (não conferido): sai de PJ total − PJ reguladas, abaixo.
+    "20700": ("Concessões rural PF — taxas reguladas", "conc_rtx"), "20699": ("Concessões rural PF — taxas de mercado", "conc_rtx"),
+    "20688": ("Concessões rural PJ — taxas reguladas", "conc_rtx"),
+    "20608": ("Saldo rural PF — taxas reguladas", "rtx_saldo"), "20607": ("Saldo rural PF — taxas de mercado", "rtx_saldo"), "20609": ("Saldo rural PF — total", "rtx_saldo"),
+    "20596": ("Saldo rural PJ — taxas reguladas", "rtx_saldo"), "20595": ("Saldo rural PJ — taxas de mercado", "rtx_saldo"), "20597": ("Saldo rural PJ — total", "rtx_saldo"),
+    "20770": ("Taxa média rural PF — taxas reguladas (% a.a.)", "rtx_taxa"), "20769": ("Taxa média rural PF — taxas de mercado (% a.a.)", "rtx_taxa"),
+    "20771": ("Taxa média rural PF — total (% a.a.)", "rtx_taxa"),
+    "20759": ("Taxa média rural PJ — taxas reguladas (% a.a.)", "rtx_taxa"), "20758": ("Taxa média rural PJ — taxas de mercado (% a.a.)", "rtx_taxa"),
+    "20760": ("Taxa média rural PJ — total (% a.a.)", "rtx_taxa"),
     # famílias e crédito/PIB (REF, seção 1.2.2); títulos conferidos no portal de dados abertos do BC
     "29034": ("Comprometimento de renda das famílias com o serviço da dívida com o SFN", "familias"),
     "29037": ("Endividamento das famílias com o SFN em relação à renda acumulada dos últimos 12 meses", "familias"),
@@ -113,6 +123,18 @@ def deriva(a, b, nome, grp, cod):
         SGS[cod] = (nome, grp)
 deriva("20632", "20686", "PJ livres — total (PJ total − PJ direcionados)", "conc_pj", "pj_livres")
 deriva("20672", "20671", "PF livres — crédito pessoal não consignado (pessoal total − consignado)", "conc_pf", "pf_nao_consig")
+# conferência dos códigos do rural por taxa: reguladas + mercado tem de fechar com o total (PF concessões; saldos PF e PJ).
+# Se não fechar, as séries do grupo saem do arquivo e a rodada registra o motivo (o painel mostra "sem atualização").
+def fecha(r, m, t):
+    if not all(c in series for c in (r, m, t)): return f"faltam séries {r}/{m}/{t}"
+    dr, dm = dict(series[r]), dict(series[m])
+    bad = [d for d, v in series[t][-24:] if d in dr and d in dm and v and abs(dr[d] + dm[d] - v) / v > 0.01]
+    return f"{r} + {m} difere de {t} em {len(bad)} meses" if bad else None
+_rtx = [x for x in (fecha("20700", "20699", "20701"), fecha("20608", "20607", "20609"), fecha("20596", "20595", "20597")) if x]
+if _rtx:
+    erros.append("rural por taxa fora: " + "; ".join(_rtx))
+    for c in [c for c, (t_, g_) in SGS.items() if g_ in ("conc_rtx", "rtx_saldo", "rtx_taxa")]: series.pop(c, None)
+deriva("20689", "20688", "Concessões rural PJ — taxas de mercado (PJ rural total − PJ reguladas)", "conc_rtx", "rpj_merc")
 deriva("20579", "20576", "Saldo — demais consignados (total − setor privado)", "consig", "consig_demais")
 deriva("20671", "20668", "Concessões — demais consignados (total − setor privado)", "conc_consig", "conc_consig_demais")
 

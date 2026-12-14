@@ -19,6 +19,12 @@ Convenções:
 - Nomes de cooperativas: tabela de-para do projeto (de_para_cooperativas.csv, --depara=<arquivo>).
 - Incorporações: operações de instituição incorporada vão para a incorporadora em todo o histórico
   (incorporacoes.csv, --incorp=<arquivo>), para comparar bases iguais.
+- Taxa (--taxa=c ou --taxa=l): mesma saída só com as operações a taxa controlada (c) ou livre (l), em safra_c.json /
+  safra_l.json e nas pastas safra_c_uf, safra_c_inst etc. Critério: a tabela de fontes do SICOR (FonteRecursos), que marca
+  cada fonte como controlada ou não controlada. Livre = 0402, 0850 (recursos livres e captação externa), 0303 (poupança
+  rural não controlada), 0430 (LCA não controlada), 0506 (BNDES livre) e 0405 (fundo de commodities, encerrado).
+  Fonte 0900 (atividade não financiada, só Proagro) fica fora das duas. Todas as demais = controlada, inclusive 0403
+  (recursos livres equalizados: o dinheiro é livre, a taxa é do Plano Safra).
 - Safras selecionáveis: as três mais recentes. Na corrente, compara até a data de referência;
   nas anteriores, safra fechada contra a safra fechada anterior.
 """
@@ -36,7 +42,9 @@ SICOR = "https://www.bcb.gov.br/htms/sicor"
 OLINDA = "https://olinda.bcb.gov.br/olinda/servico"
 UA = {"User-Agent": "Mozilla/5.0 dashboard-credito"}
 HOJE = datetime.date.today()
-OUTFILE = os.path.join(OUT, "safra.json")
+TAXA = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--taxa=")), "")
+SUF = "_" + TAXA if TAXA in ("c", "l") else ""
+OUTFILE = os.path.join(OUT, f"safra{SUF}.json")
 ANT = json.load(open(OUTFILE)) if os.path.exists(OUTFILE) else None
 
 
@@ -72,10 +80,12 @@ if SE_MUDOU and ANT and ANT["meta"].get("arquivo_last_modified") == lm:
     print(json.dumps({"safra": "sem mudança", "last_modified": lm})); sys.exit(0)
 for y in anos:
     p = f"{RAW}/op_{y}.gz"
-    if y >= HOJE.year - 1 or not os.path.exists(p):               # ano corrente e anterior sempre rebaixados
+    recente = SUF and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 3600   # filtros de taxa: usam o download do arquivo principal
+    if (y >= HOJE.year - 1 or not os.path.exists(p)) and not recente:   # ano corrente e anterior sempre rebaixados
         baixar(url_ano(y), p)
 for t in ("Empreendimento", "Programa", "FonteRecursos", "CategoriaEmitente"):
-    baixar(f"{SICOR}/{t}.csv", f"{RAW}/{t}.csv")
+    if not (SUF and os.path.exists(f"{RAW}/{t}.csv") and time.time() - os.path.getmtime(f"{RAW}/{t}.csv") < 6 * 3600):
+        baixar(f"{SICOR}/{t}.csv", f"{RAW}/{t}.csv")
 
 # ---------- 2. operações ----------
 cols = ["#REF_BACEN", "CNPJ_IF", "DT_EMISSAO", "CD_ESTADO", "CD_FONTE_RECURSO", "CD_PROGRAMA",
@@ -121,6 +131,9 @@ def prog(c):
 FONTE = {"0201": "obrig", "0303": "poup_livre", "0430": "lca", "0431": "lca_eq", "0300": "poup_eq", "0505": "bndes_eq",
          "0506": "bndes", "0501": "fundos", "0502": "fundos", "0503": "fundos", "0800": "funcafe", "0100": "tesouro",
          "0402": "livres", "0403": "livres_eq", "0850": "livres"}
+TX_LIVRE = {"0402", "0850", "0303", "0430", "0506", "0405"}
+df["tx"] = df.CD_FONTE_RECURSO.map(lambda c: "l" if c in TX_LIVRE else "x" if c == "0900" else "c")
+if SUF: df = df[df.tx == TAXA].copy()
 df["prog"] = df.CD_PROGRAMA.map(prog)
 df["fonte"] = df.CD_FONTE_RECURSO.map(FONTE).fillna("outras")
 df["porte"] = df.CD_CATEG_EMITENTE.map({"2222": "pequeno", "3333": "medio", "4444": "grande"}).fillna("outros")
@@ -219,7 +232,8 @@ sistema_de = _sis
 
 
 # instituição que saiu dos cadastros (cooperativa incorporada ou encerrada, com operações antigas no SICOR): vale a classificação já publicada
-PREV = {i["cnpj"]: i for i in (ANT or {}).get("inst", [])}
+_PRINC = ANT if not SUF else (json.load(open(os.path.join(OUT, "safra.json"))) if os.path.exists(os.path.join(OUT, "safra.json")) else None)
+PREV = {i["cnpj"]: i for i in (_PRINC or {}).get("inst", [])}
 
 
 def info(cnpj):
@@ -342,7 +356,7 @@ for esc, geo in sorted({(e, g) for e, g, *_ in mes.index if e in ids_validos and
                 rows.append(v + [int(mes_q.get((esc, geo, s, m), 0))])
             serie[esc][geo][str(s)] = rows
 
-DIMS = ("prog", "fonte", "porte", "prod")
+DIMS = ("prog", "fonte", "porte", "prod") + (() if SUF else ("tx",))     # tx: controlada × livre, só no arquivo de todas as taxas
 ref_ts, refp_ts = pd.Timestamp(REF), pd.Timestamp(REF_P)
 K_REF = (REF.month - 7) % 12                 # índice (0 = julho) do mês da data de referência na safra corrente
 
@@ -380,6 +394,10 @@ def calc(s, meses):
     pb = gb(["CNPJ_IF", "geo", "ytd"], lambda x: x.VL.sum(), both[both.fonte.isin(["bndes", "bndes_eq"]) & both.ytd.isin(["a", "p"])])
     bb = collections.defaultdict(lambda: [0.0, 0.0])
     for (c, geo, k), v in pb.items(): bb[(c, geo)][0 if k == "a" else 1] += v
+    # taxa controlada e livre por instituição: "tc" e "tl" = [safra, mesmo ponto da anterior] (só no arquivo de todas as taxas)
+    ll = {"c": collections.defaultdict(lambda: [0.0, 0.0]), "l": collections.defaultdict(lambda: [0.0, 0.0])}
+    if not SUF:
+        for (c, geo, tx, k), v in gb(["CNPJ_IF", "geo", "tx", "ytd"], lambda x: x.VL.sum(), both[both.tx.isin(["c", "l"]) & both.ytd.isin(["a", "p"])]).items(): ll[tx][(c, geo)][0 if k == "a" else 1] += v
     acc = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0.0, 0.0])
     for (c, geo, k, f), v in pi.items():
         if k == "a" and f in FIDX: acc[(c, geo)][FIDX[f]] += v
@@ -390,6 +408,9 @@ def calc(s, meses):
         if sum(a) or p:
             ie[c][geo] = {"a": a, "p": p, "q": int(pq.get((c, geo), 0))}
             if (c, geo) in bb and (bb[(c, geo)][0] or bb[(c, geo)][1]): ie[c][geo]["b"] = [r1(bb[(c, geo)][0]), r1(bb[(c, geo)][1])]
+            for tx in ("c", "l"):
+                w = ll[tx].get((c, geo))
+                if w and (w[0] or w[1]): ie[c][geo]["t" + tx] = [r1(w[0]), r1(w[1])]
     return cs, cd, ie
 
 
@@ -445,7 +466,7 @@ meta = {
     "cadastro": f"Banco Central — Relação de instituições em funcionamento e IF.data cadastro ({am})",
     "sem_empreendimento": int(sem_emp), "digitais_com_operacao": digitais_achados,
     "cong_nomes": cong_nomes, "depara": os.path.basename(DEPARA) if DP else "", "safras_sel": SHOW,
-    "incorporacoes_aplicadas": len(mapa_inc), "por_instituicao": "safra_inst",
+    "incorporacoes_aplicadas": len(mapa_inc), "por_instituicao": f"safra{SUF}_inst", "por_uf": f"safra{SUF}_uf", "taxa": TAXA or "todas",
 }
 UFD = collections.defaultdict(lambda: {"serie": {}, "comp": {}, "cortes": {}, "per": {}, "inst_geo": {}})
 
@@ -464,7 +485,7 @@ for pk, P in per.items():
     for dim, x in P["cortes"].items():
         for sf, y in x.items():
             for k in [k for k in y if eh_i(k)]: INSTF[k[2:]]["per"].setdefault(pk, {"comp": {}, "cortes": {d: {} for d in DIMS}})["cortes"][dim][sf] = y.pop(k)
-DIRI = os.path.join(OUT, "safra_inst"); os.makedirs(DIRI, exist_ok=True)
+DIRI = os.path.join(OUT, f"safra{SUF}_inst"); os.makedirs(DIRI, exist_ok=True)
 for f in os.listdir(DIRI):
     if f.endswith(".json") and f[:-5] not in INSTF: os.remove(os.path.join(DIRI, f))
 for i_, d in INSTF.items():
@@ -499,7 +520,7 @@ for k, P in per.items():
 for o in inst:
     for geo in [g for g in o if g in UFS and g != "MG"]:
         UFD[geo]["inst_geo"].setdefault(o["cnpj"], {})[geo] = o.pop(geo)
-DIRUF = os.path.join(OUT, "safra_uf"); os.makedirs(DIRUF, exist_ok=True)
+DIRUF = os.path.join(OUT, f"safra{SUF}_uf"); os.makedirs(DIRUF, exist_ok=True)
 for u, d in UFD.items():
     d["meta"] = {"uf": u, "ref": REF.isoformat()}
     with open(os.path.join(DIRUF, u + ".json.tmp"), "w") as fh: json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))

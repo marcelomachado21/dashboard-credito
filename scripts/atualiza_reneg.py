@@ -8,7 +8,10 @@ Fonte: Banco Central, microdados do SICOR (Matriz de Dados do Crédito Rural):
 Código novo entra sozinho no painel com a descrição oficial. Se o código ainda não estiver na tabela do BC, entra com o número e o
 período, e a rodada registra um alerta. scripts/bases_legais_reneg.csv só guarda um rótulo curto e uma nota de contexto (opcionais).
 Recortes (sistemas, centrais, UFs da sede) vêm da base da safra (safra.json, gerada antes na mesma rodada), pelo CNPJ.
-Uso: python3 -I scripts/atualiza_reneg.py <pasta_bruta> <pasta_saida> [--se-mudou]
+Uso: python3 -I scripts/atualiza_reneg.py <pasta_bruta> <pasta_saida> [--se-mudou] [--taxa=c|l]
+--taxa=c / --taxa=l: só operações novas com fonte de taxa controlada / livre (CD_FONTE_RECURSO, mesmo critério de atualiza_sicor.py),
+gravadas em reneg_c.json / reneg_l.json e nas pastas reneg_c_inst / reneg_l_inst. A tabela de operações de renegociação tem a mesma
+estrutura de sicor_operacao_basica_estado (manual de dados do SICOR), com a fonte de recursos.
 """
 import json, os, sys, datetime, urllib.request, collections
 import pandas as pd
@@ -16,7 +19,10 @@ import pandas as pd
 RAW, OUT = sys.argv[1], sys.argv[2]
 SE_MUDOU = "--se-mudou" in sys.argv
 HOJE = datetime.date.today()
-OUTFILE = os.path.join(OUT, "reneg.json")
+TAXA = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--taxa=")), "")
+SUF = "_" + TAXA if TAXA in ("c", "l") else ""
+TX_LIVRE = {"0402", "0850", "0303", "0430", "0506", "0405"}       # fontes não controladas (tabela FonteRecursos do SICOR); 0900 fica fora
+OUTFILE = os.path.join(OUT, f"reneg{SUF}.json")
 URL = "https://www.bcb.gov.br/estabilidadefinanceira/micrrural"
 BASE = "https://www.bcb.gov.br/htms/sicor/DadosBrutos/"
 ARQ = {"op": "SICOR_OPERACAO_BASICA_RENEGOCIACAO.gz", "lista": "SICOR_LISTA_RENEGOCIACAO.gz"}
@@ -36,6 +42,8 @@ ANT = json.load(open(OUTFILE)) if os.path.exists(OUTFILE) else None
 
 def baixa(nome):
     p = os.path.join(RAW, nome)
+    import time as _t                     # filtros de taxa rodam logo depois do arquivo principal: reaproveitam o download dele
+    if SUF and os.path.exists(p) and _t.time() - os.path.getmtime(p) < 6 * 3600: return p
     req = urllib.request.Request(BASE + nome, headers={"User-Agent": "dashboard-credito"})
     with urllib.request.urlopen(req, timeout=900) as r, open(p + ".tmp", "wb") as f:
         while True:
@@ -59,8 +67,12 @@ except Exception as e:
     print("aviso: tabela de bases legais indisponível:", e, file=sys.stderr)
     OFICIAL = {b["cod"]: b["oficial"] for b in ((json.load(open(OUTFILE)) if os.path.exists(OUTFILE) else {}).get("bases") or []) if b.get("oficial")}
     OFICIAL_OK = False
-o = pd.read_csv(po, sep=";", dtype=str, encoding="latin1",
-                usecols=["#REF_BACEN", "NU_ORDEM", "CNPJ_IF", "DT_EMISSAO", "DT_VENCIMENTO", "CD_ESTADO", "CD_PROGRAMA", "VL_PARC_CREDITO"])
+COLS = ["#REF_BACEN", "NU_ORDEM", "CNPJ_IF", "DT_EMISSAO", "DT_VENCIMENTO", "CD_ESTADO", "CD_PROGRAMA", "VL_PARC_CREDITO"]
+if SUF:
+    cab = pd.read_csv(po, sep=";", dtype=str, encoding="latin1", nrows=0).columns
+    if "CD_FONTE_RECURSO" not in cab: raise RuntimeError("tabela de renegociação sem CD_FONTE_RECURSO: filtro de taxa não gerado")
+    COLS.append("CD_FONTE_RECURSO")
+o = pd.read_csv(po, sep=";", dtype=str, encoding="latin1", usecols=COLS)
 l = pd.read_csv(pl, sep=";", dtype=str, encoding="latin1")
 o = o.rename(columns={"#REF_BACEN": "REF"}); l = l.rename(columns={"#REF_BACEN": "REF"})
 for c in ("DT_EMISSAO", "DT_VENCIMENTO"): o[c] = pd.to_datetime(o[c], format="%d/%m/%Y", errors="coerce")
@@ -84,6 +96,9 @@ o["MES"] = o.DT_EMISSAO.dt.strftime("%Y-%m")
 
 # origem da dívida renegociada (pela lista): renegociação anterior registrada no SICOR, outra operação do SICOR, ou sem refBacen
 reneg_bl = o.set_index("REF").NORMA.to_dict()
+# filtro de taxa só aqui: a referência e a origem "renegociação anterior" continuam valendo para todas as fontes
+if SUF:
+    o = o[o.CD_FONTE_RECURSO.fillna("").str.strip().map(lambda c: "l" if c in TX_LIVRE else "x" if c == "0900" else "c") == TAXA].copy()
 l = l.join(bl, on=["REF", "NU_ORDEM"])
 l["ORIG"] = [("rn:" + reneg_bl[r]) if isinstance(r, str) and r in reneg_bl else "op" if isinstance(r, str) and r.strip() else "sem"
              for r in l.REF_BACEN_ORIGINAL]
@@ -145,7 +160,7 @@ for e, bs in MES.items():
                        "q": {q: {"uf": {u: r2(v) for u, v in sorted(UF[e][b][q].items(), key=lambda z: -z[1]) if v >= 5e4},
                                  "prog": [r2(PG[e][b][q].get(i, 0)) for i in range(3)],
                                  "origem": {k: r2(v) for k, v in sorted(OR[e][b][q].items(), key=lambda z: -z[1]) if v >= 5e4}} for q in qs}}
-DIRI = os.path.join(OUT, "reneg_inst"); os.makedirs(DIRI, exist_ok=True)
+DIRI = os.path.join(OUT, f"reneg{SUF}_inst"); os.makedirs(DIRI, exist_ok=True)
 SI = {e[2:]: serie.pop(e) for e in [e for e in serie if e.startswith("i:")]}
 for f in os.listdir(DIRI):
     if f.endswith(".json") and f[:-5] not in SI: os.remove(os.path.join(DIRI, f))
@@ -172,11 +187,11 @@ ALERTA = "; ".join(x for x in [("Código de base legal sem descrição na tabela
                                ("Código novo com nome gerado da tabela do BC (conferir): " + ", ".join(f"{c} → {NORMA(c)}" for c in nov)) if nov else ""] if x)
 if not OFICIAL_OK: ALERTA = ("Tabela de bases legais do BC indisponível nesta rodada; descrições mantidas da anterior. " + ALERTA).strip()
 novo_desde = (ANT or {}).get("meta", {}).get("novo_desde") if (ANT or {}).get("meta", {}).get("ref") == REF else HOJE.isoformat()
-out = {"meta": {"ref": REF, "desde": DESDE, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "unidade": "R$ milhões", "por_instituicao": "reneg_inst",
+out = {"meta": {"ref": REF, "desde": DESDE, "atualizado": HOJE.isoformat(), "novo_desde": novo_desde, "unidade": "R$ milhões", "taxa": TAXA or "todas", "por_instituicao": f"reneg{SUF}_inst",
                 "fonte": "Banco Central — microdados do SICOR: operações de renegociação e lista de renegociações", "url": URL,
                 "alerta": ALERTA, "sem_instituicao_pct": round(o[~o.CNPJ_IF.isin(ESC)].VL.sum() / o.VL.sum() * 100, 2) if o.VL.sum() else None},
        "bases": bases, "outras": outras, "url_bases": URL_BL, "escopos": SAF["escopos"], "serie": serie, "inst": inst}
 tmp = OUTFILE + ".tmp"
 json.dump(out, open(tmp, "w"), ensure_ascii=False, separators=(",", ":"))
 os.replace(tmp, OUTFILE)
-print(json.dumps({"reneg": REF, "bases": [b["cod"] for b in bases], "instituicoes": len(inst), "kb": os.path.getsize(OUTFILE) // 1024}, ensure_ascii=False))
+print(json.dumps({f"reneg{SUF}": REF, "bases": [b["cod"] for b in bases], "instituicoes": len(inst), "kb": os.path.getsize(OUTFILE) // 1024}, ensure_ascii=False))

@@ -154,6 +154,7 @@ h3 { font-family: var(--f-display); font-stretch: 88%; font-weight: 700; font-si
 .lede { color: var(--muted); margin: 4px 0 0; max-width: 72ch; font-size: 0.9rem; }
 .badge-new { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-ink); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; line-height: 1.5; vertical-align: 2px; }
 .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
+.txw { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .txg { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; } .txg.on { border-color: var(--ink); } .txh { display: flex; justify-content: space-between; margin-bottom: 6px; } .txr { display: grid; grid-template-columns: 92px 1fr 104px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; } .txr > span:first-child { color: var(--muted); } .txb i { display: block; height: 14px; border-radius: 0 4px 4px 0; } .txp { margin: 12px 0 0; font-size: 14px; } @media (max-width: 640px) { .txw { grid-template-columns: 1fr; } }
 .cpr-r { display: grid; grid-template-columns: 74px 1fr 128px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; } .cpr-r small { display: block; color: var(--muted); font-size: 11px; } .cpr-b i { display: block; height: 12px; border-radius: 0 4px 4px 0; } .cpr-g { margin-top: 14px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-top: 2px solid var(--ink); }
 .kpi { padding: 12px 14px 12px 0; display: grid; gap: 3px; align-content: start; min-width: 0; border-bottom: 1px solid var(--line); }
@@ -478,8 +479,11 @@ function pinaLinha(todas, mostradas, eh, linha) {
 const UFCACHE = {};
 function fundir(a, b) { for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") fundir(a[k], b[k]); else a[k] = b[k]; } return a; }
 function fundeSafraUF(d) {          // safra_uf/<UF>.json para dentro da safra carregada
-  fundir(D, { serie: d.serie, comp: d.comp, cortes: d.cortes, per: d.per });
-  D.inst.forEach(i => { const x = d.inst_geo?.[i.cnpj]; if (x) Object.assign(i, x); });
+  fundeEm(D, d);
+}
+function fundeEm(B, d) {
+  fundir(B, { serie: d.serie, comp: d.comp, cortes: d.cortes, per: d.per });
+  B.inst.forEach(i => { const x = d.inst_geo?.[i.cnpj]; if (x) Object.assign(i, x); });
 }
 function garanteUF(base, obj, uf, depois) {
   if (!obj || !uf || uf === "MG" || uf === "BR") return true;
@@ -495,7 +499,19 @@ function garanteUF(base, obj, uf, depois) {
 }
 
 let D = null;
-const st = { safra: 0, per: "safra", esc: "sfn", geo: "BR", fin: "all", rkTipo: "todos", rkAll: false, rkBusca: "", rkOrd: "a", rkVer: "cong" };
+/* filtro Taxa da aba Safra: "t" todas, "c" controlada, "l" livre. Cada taxa tem o seu arquivo (safra.json, safra_c.json,
+   safra_l.json, com as mesmas pastas por UF e por instituição); a aba troca a base D inteira, e as outras abas seguem com todas as taxas. */
+let D0 = null; const DX = { c: null, l: null }, DXST = {};
+const sufTx = () => st.tx === "c" || st.tx === "l" ? "_" + st.tx : "";
+function baseSafra() {                 // escolhe a base da aba; carrega a da taxa na primeira vez
+  if (!D0) return null;
+  if (aba() !== "safra" || !sufTx()) { D = D0; return "ok"; }
+  if (DX[st.tx]) { D = DX[st.tx]; return "ok"; }
+  if (!DXST[st.tx]) { const tx = st.tx; DXST[tx] = "carregando";
+    carregar("safra_" + tx).then(d => { DX[tx] = d; DXST[tx] = "ok"; render(); }).catch(() => { DXST[tx] = "erro"; render(); }); }
+  return DXST[st.tx];
+}
+const st = { tx: "t", safra: 0, per: "safra", esc: "sfn", geo: "BR", fin: "all", rkTipo: "todos", rkAll: false, rkBusca: "", rkOrd: "a", rkVer: "cong" };
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* ===== Idioma (PT/EN) e moeda (R$/US$) =====
@@ -636,13 +652,14 @@ function instArq(base, id) {
 }
 function safraInst() {
   if (!INSTG || !D) return "";
-  if (SI.id !== INSTG) {
-    SI = { id: INSTG, d: null, D: null, st: "carregando", esc: null };
+  const sx = aba() === "safra" ? sufTx() : "", chave = INSTG + sx;     // fora da aba Safra, sempre a base de todas as taxas (D0)
+  if (SI.k !== chave) {
+    SI = { id: INSTG, k: chave, d: null, D: null, st: "carregando", esc: null };
     const id = INSTG;
-    fetch(FONTE_DADOS.base + "safra_inst/" + encodeURIComponent(id) + ".json", { cache: "no-cache" })
+    fetch(FONTE_DADOS.base + "safra" + sx + "_inst/" + encodeURIComponent(id) + ".json", { cache: "no-cache" })
       .then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(d => { if (SI.id !== id) return; SI.d = d; SI.st = d ? "ok" : "sem"; render(); })
-      .catch(() => { if (SI.id !== id) return; SI.st = "erro"; render(); });
+      .then(d => { if (SI.k !== chave) return; SI.d = d; SI.st = d ? "ok" : "sem"; render(); })
+      .catch(() => { if (SI.k !== chave) return; SI.st = "erro"; render(); });
   }
   if (SI.st === "ok" && SI.D !== D) {                 // funde (de novo, se a base foi recarregada)
     const pid = "i:" + SI.id, d = SI.d, cv = (o) => Object.fromEntries(Object.entries(o || {}).map(([sf, v]) => [sf, { [pid]: v }]));
@@ -818,7 +835,9 @@ const block = (title, eyebrow, body, meta) => `<section class="block"><header><d
 const fonteLink = () => `<a href="${esc(D.meta.url)}" target="_blank" rel="noopener">SICOR, Banco Central</a> · dados até ${dmy(D.meta.ref)}`;
 
 /* ---------- filtros ---------- */
-const salvaSafra = () => { try { localStorage.setItem("safra-filtros", JSON.stringify({ esc: st.esc, geo: st.geo, fin: st.fin, safra: st.safra, per: st.per })); } catch (e) {} };
+const salvaSafra = () => { try { localStorage.setItem("safra-filtros", JSON.stringify({ esc: st.esc, geo: st.geo, fin: st.fin, safra: st.safra, per: st.per, tx: st.tx })); } catch (e) {} };
+const UFTX = () => {};      // (gancho) troca de taxa: a base nova traz as próprias UFs
+function filtros0() { const D_ = D; D = D0; try { filtros(); } finally { D = D_; } }
 function filtros() {
   const rec = seletorRecorte(D.escopos.map(e => e.id), st.esc, (id) => { st.esc = id; const u = ufDe(id); if (u && st.geo !== "BR") st.geo = u; salvaSafra(); },
     { onUF: (u) => { st.geo = u !== "BR" && (D.meta.ufs_operacao || ["MG"]).includes(u) ? u : "BR"; salvaSafra(); } });
@@ -828,16 +847,18 @@ function filtros() {
     <div class="frow"><div class="fgroup"><span class="flabel">Local da operação</span><div class="seg">${[["BR", "Brasil"]].concat(ufOk ? [[uf, UFN[uf]]] : []).map(([k, n]) => `<button type="button" data-geo="${k}" aria-pressed="${st.geo === k}">${n}</button>`).join("")}</div></div>
     <div class="fgroup"><span class="flabel">Safra</span><div class="seg">${D.meta.safras_sel.slice().reverse().map(s => `<button type="button" data-safra="${s}" aria-pressed="${S() === s}">${safraLbl(s)}${s === SA() ? " (corrente)" : ""}</button>`).join("")}</div></div>
     <div class="fgroup"><span class="flabel">Período da safra</span><div class="seg">${PER.map(([k, n, a, b]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}"${perOn(k) ? (k === "safra" ? "" : ` title="${MES[a]}–${MES[b]}"`) : ` disabled title="Período ainda não começou na safra ${safraLbl(S())}"`}>${n}</button>`).join("")}</div></div>
-    <div class="fgroup"><span class="flabel">Finalidade</span><div class="seg">${FIN.map(([k, n]) => `<button type="button" data-fin="${k}" aria-pressed="${st.fin === k}">${n}</button>`).join("")}</div></div></div>`;
+    <div class="fgroup"><span class="flabel">Finalidade</span><div class="seg">${FIN.map(([k, n]) => `<button type="button" data-fin="${k}" aria-pressed="${st.fin === k}">${n}</button>`).join("")}</div></div>
+    <div class="fgroup"><span class="flabel">Taxa</span><div class="seg">${[["t", "Todas"], ["c", "Controlada"], ["l", "Livre"]].map(([k, n]) => `<button type="button" data-tx="${k}" aria-pressed="${st.tx === k}" title="${k === "c" ? "Fontes com taxa do Plano Safra (controlada ou equalizada)" : k === "l" ? "Fontes com taxa negociada (não controlada): LCA, poupança rural e recursos livres" : "Todas as fontes"}">${n}</button>`).join("")}</div></div></div>`;
 }
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-safra],[data-per],[data-esc],[data-geo],[data-fin],[data-rk],[data-ord],[data-ver],#rkmore");
+  const b = ev.target.closest("[data-safra],[data-per],[data-esc],[data-geo],[data-fin],[data-tx],[data-rk],[data-ord],[data-ver],#rkmore");
   if (!b) return;
   if (b.dataset.safra) { st.safra = +b.dataset.safra; if (!perOn(st.per)) st.per = "safra"; }
   if (b.dataset.per) { if (b.disabled) return; st.per = b.dataset.per; }
   if (b.dataset.esc) st.esc = b.dataset.esc;
   if (b.dataset.geo) st.geo = b.dataset.geo;
   if (b.dataset.fin) st.fin = b.dataset.fin;
+  if (b.dataset.tx) { st.tx = b.dataset.tx; UFTX(); }
   if (b.dataset.rk) st.rkTipo = b.dataset.rk;
   if (b.dataset.ord) st.rkOrd = b.dataset.ord;
   if (b.dataset.ver) { st.rkVer = b.dataset.ver; st.rkAll = false; }
@@ -939,6 +960,31 @@ function finalidades() {
   return block("Por finalidade", `${escopo(st.esc).nome} · ${geoNome()} · ${refTxt()}`,
     `<div class="tbl-wrap"><table><thead><tr><th>Finalidade</th><th class="num">${safraLbl(s)}</th><th></th><th class="num">${safraLbl(s - 1)}</th><th class="num">Var.</th></tr></thead><tbody>${rows}</tbody></table></div>`,
     `Barra cheia: safra ${safraLbl(S())}. Traço cinza: ${pontoTxt()}. ${fonteLink()}`);
+}
+/* ---------- taxa controlada × taxa livre: sempre da base de todas as taxas (corte "tx"), qualquer que seja o filtro Taxa ---------- */
+function taxaComp() {
+  const sf = String(S()), pk = st.per === "safra" ? null : st.per, ehI = st.esc.startsWith("i:");
+  let t = null, fonteTx = "";
+  if (ehI) { const r = instArq("safra", st.esc.slice(2)); if (r.st !== "ok") return r.st === "carregando" ? "" : "";
+    const d = r.d; t = (pk ? d.per?.[pk]?.cortes : d.cortes)?.tx?.[sf]?.[st.geo]; }
+  else {
+    const u = ufDe(st.esc) || (st.geo !== "BR" ? st.geo : null);
+    if (u && u !== "MG" && garanteUF("safra", D0, u, (d) => fundeEm(D0, d)) !== true) return "";
+    t = (pk ? D0.per?.[pk]?.cortes : D0.cortes)?.tx?.[sf]?.[st.esc]?.[st.geo];
+  }
+  if (!t) return "";
+  const c = t.c || [0, 0], l = t.l || [0, 0], x = t.x || [0, 0], ta = c[0] + l[0], tp = c[1] + l[1];
+  if (!ta && !tp) return "";
+  const mx = Math.max(c[0], c[1], l[0], l[1], 1), col = cor(escopo(st.esc).cor);
+  const grupo = (nm, v, k) => { const g = pct(v[0], v[1]), on = st.tx === k;
+    return `<div class="txg${on ? " on" : ""}"><div class="txh"><b>${nm}</b><span class="${cls(g)}">${g == null ? "—" : `${arrow(g)}${sgn(g)}`}</span></div>
+      <div class="txr"><span>${cur() ? "mesmo ponto" : "safra anterior"}</span><div class="txb"><i style="width:${v[1] / mx * 100}%;background:var(--line-strong, #B8C0C4)"></i></div><span class="num">${brl(v[1], 1)}</span></div>
+      <div class="txr"><span>${safraLbl(S())}</span><div class="txb"><i style="width:${v[0] / mx * 100}%;background:${k === "l" ? "#C2562C" : col}"></i></div><span class="num">${brl(v[0], 1)}</span></div></div>`; };
+  const pl = ta ? l[0] / ta * 100 : null, pp = tp ? l[1] / tp * 100 : null;
+  return block("Taxa controlada × taxa livre", `${esc(escopo(st.esc).nome)} · ${geoNome()} · ${refTxt()} · todas as finalidades`,
+    `<div class="txw">${grupo("Taxa controlada", c, "c")}${grupo("Taxa livre", l, "l")}</div>
+     <p class="txp">Peso da taxa livre na contratação: <b>${pl == null ? "—" : nf(pl, 1) + "%"}</b> na safra ${safraLbl(S())}, contra <b>${pp == null ? "—" : nf(pp, 1) + "%"}</b> (${pontoTxt()})${pl != null && pp != null ? `, variação de ${sgn(pl - pp, 1, " p.p.")}` : "."}</p>`,
+    `Taxa controlada: fontes com taxa do Plano Safra, controlada ou equalizada (recursos obrigatórios, poupança rural e LCA equalizadas, BNDES/Finame equalizado, fundos constitucionais, Funcafé e recursos livres equalizados). Taxa livre: fontes não controladas, com taxa negociada (LCA e poupança rural não controladas, recursos livres, captação externa e BNDES livre). Critério da tabela de fontes do SICOR. ${x[0] || x[1] ? `Fora das duas: atividade não financiada enquadrada no Proagro (${brl(x[0], 1)}). ` : ""}Use o filtro Taxa para ver a aba inteira só de uma delas. ${fonteLink()}`);
 }
 function corteTabela(dim, nomes, titulo, eyebrow, top) {
   const t = (PD() ? PD().cortes : D.cortes)[dim]?.[String(S())]?.[st.esc]?.[st.geo];
@@ -1128,15 +1174,18 @@ function notas() {
     <p><b>Incorporações.</b> Operações de cooperativa ou banco incorporado entram na incorporadora em todo o histórico, para comparar bases iguais (${D.meta.incorporacoes_aplicadas} instituições nesta base). Fonte principal: quadro mensal de autorizações e alterações societárias do BC (Evolução do SFN). Para incorporações de 2026 ainda fora do quadro, atos e notícias das próprias cooperativas: Vale do Cerrado na Sicredi Celeiro Centro Norte, União MT/MS no Sicoob Primavera (4345) e Credimota no Sicoob Crediceripa (3197). Sicredi Pantanal MS foi dividida entre duas cooperativas e fica com o próprio nome. Cresol Xanxerê e Cresol Áurea saíram da relação do BC sem fonte pública sobre a incorporadora; ficam com o próprio nome.</p>
     <p><b>Trimestres e semestres.</b> O filtro de período recorta a safra em trimestres (jul–set, out–dez, jan–mar, abr–jun) e semestres (jul–dez, jan–jun). Indicadores, finalidades, programas, fontes, produtos e ranking passam a comparar o período escolhido com o mesmo período da safra anterior. Na safra corrente, período em curso compara até ${dmy(m.ref)} com até ${dmy(m.ref_anterior)}; período que ainda não começou fica desativado.</p>
     <p><b>Safras anteriores.</b> Ao escolher uma safra fechada, a comparação é com a safra fechada anterior, de julho a junho.</p>
+    <p><b>Taxa controlada e taxa livre.</b> Pela fonte de recursos de cada operação, com a marcação da tabela de fontes do SICOR (controlada ou não controlada). Livre: 0402 e 0850 (recursos livres e captação externa), 0303 (poupança rural não controlada), 0430 (LCA não controlada), 0506 (BNDES livre) e 0405 (fundo de commodities). Controlada: as demais, inclusive 0403 (recursos livres equalizados, em que o dinheiro é livre e a taxa é do Plano Safra). A fonte 0900 (atividade não financiada, só Proagro) fica fora das duas. O filtro Taxa refaz a aba inteira com um arquivo próprio para cada taxa (mesma data de referência). A aba Território usa o mesmo critério, com a fonte de recursos da tabela por município (campo cdFonteRecurso da API do SICOR).</p>
     <p><b>Finalidade, programa e fonte</b> vêm das tabelas auxiliares do SICOR (empreendimento, programa, fonte de recursos). Produtos de máquinas e de armazenagem foram agrupados. Operações = contratos distintos (#REF_BACEN).</p>
   </div></section>`;
 }
 
 function renderSafra() {
+  const bs = baseSafra();
+  if (bs === "carregando" || bs === "erro") { filtros0(); $("#view").innerHTML = `<p class="empty">${bs === "erro" ? "Sem atualização: a base desta taxa ainda não foi gerada pela rotina ou não carregou. Recarregue a página ou volte o filtro Taxa para Todas." : `Carregando as operações a taxa ${st.tx === "c" ? "controlada" : "livre"}…`}</p>`; return; }
   if (!D) { $("#filters").innerHTML = ""; $("#view").innerHTML = `<p class="empty">Carregando a Matriz de Dados do Crédito Rural…</p>`; return; }
   cid = 0; filtros();
   const si = safraInst(), escR = st.esc;
-  const ufNec = ufDe(st.esc) || (st.geo !== "BR" ? st.geo : null), okUF = garanteUF("safra", D, ufNec, fundeSafraUF);
+  const ufNec = ufDe(st.esc) || (st.geo !== "BR" ? st.geo : null), okUF = garanteUF("safra" + sufTx(), D, ufNec, fundeSafraUF);
   if (okUF !== true) { $("#view").innerHTML = `<p class="empty">${okUF === "erro" ? `Os dados de ${esc(UFN[ufNec] || ufNec)} não carregaram. Recarregue a página ou escolha outro estado.` : `Carregando os dados de ${esc(UFN[ufNec] || ufNec)}…`}</p>`; return; }
   if (si === "carregando") { $("#view").innerHTML = faixaSafra() + `<p class="empty">Carregando a análise de ${esc(INOME || INSTG)} no SICOR…</p>`; return; }
   if (!comp()) { $("#view").innerHTML = `<p class="empty">Sem operações de ${esc(escopo(st.esc).nome)} no SICOR para este local. Escolha outro recorte ou local.</p>`; return; }
@@ -1149,11 +1198,12 @@ function renderSafra() {
     const e = escopo(st.esc);
     if (!perOn(st.per)) st.per = "safra";
     $("#view").innerHTML = `<div><div class="eyebrow">Safra ${safraLbl(s)}${st.per === "safra" ? "" : ` · ${perI()[1]} (${perMes()})`} · ${cur() ? `emissões até ${dmy(D.meta.ref)}` : refTxt()} ${novo() && cur() ? '<span class="badge-new">novo</span>' : ""}</div>
-      <h2>Contratação de crédito rural · ${esc(e.nome)} ${emUF(st.geo)}</h2>
+      <h2>Contratação de crédito rural${st.tx === "c" ? " a taxa controlada" : st.tx === "l" ? " a taxa livre" : ""} · ${esc(e.nome)} ${emUF(st.geo)}</h2>
       <p class="lede">${st.per !== "safra" ? `Valor contratado ${perNo()} ${safraLbl(s)}${perParcial() ? `, até ${dmy(D.meta.ref)},` : ""} contra ${pontoTxt()}. Gráficos de linha seguem com a safra inteira, para dar contexto` : cur() ? "Valor contratado na safra corrente contra o mesmo ponto da safra anterior" : `Safra ${safraLbl(s)} fechada contra a safra ${safraLbl(s - 1)} fechada`}, com cortes por trimestre, semestre, finalidade, programa, fonte e instituição.</p></div>
       ${cur() ? "" : "<!--"}<div class="note">Os meses mais recentes ainda recebem registros atrasados no SICOR. Os números de ${consolida().slice().reverse().map(k => MESF[k]).join(" e ")} devem subir nas próximas atualizações, o que reduz a queda medida hoje.</div>${cur() ? "" : "-->"}
       ${faixa}${si === "erro" ? `<div class="aviso">A análise completa de ${esc(INOME || INSTG)} não carregou. Abaixo, o recorte ${esc(escopo(escR).nome)}. Recarregue a página para tentar de novo.</div>` : si === "ok" && !daInst ? `<div class="aviso">${esc(SI.esc.nome)} não tem operação ${emUF(st.geo)} ${perNo()} ${safraLbl(s)}. Abaixo, o recorte ${esc(escopo(escR).nome)}.</div>` : ""}
       ${daInst ? `<div class="eyebrow inst-sec">Análise completa · ${esc(SI.esc.nome)} ${emUF(st.geo)} · ${esc(finNome().toLowerCase())}</div>` : ""}${kpis()}${curva()}
+      ${taxaComp()}
       ${perfil()}
       <div class="grid2">${cortes()}${finalidades()}</div>
       <div class="grid2">${escopos()}${participacao() || mapaInst()}</div>
@@ -1925,8 +1975,9 @@ function safraDaInst(i) {             // soma as linhas do SICOR da instituiçã
   const membros = D.inst.filter(x => i.tipo === "coop" ? x.cnpj === i.id : x.cong === i.id);
   if (!membros.length) return null;
   const S0 = D.meta.safra_atual, z = {};
-  ["BR", "MG"].forEach(g => { z[g] = {}; D.meta.safras_sel.forEach(s => { const t = { a: [0, 0, 0, 0], p: 0, q: 0 };
-    membros.forEach(m => { const v = m[g]?.[s]; if (!v) return; v.a.forEach((x, k) => t.a[k] += x); t.p += v.p; t.q += v.q; }); z[g][s] = t; }); });
+  ["BR", "MG"].forEach(g => { z[g] = {}; D.meta.safras_sel.forEach(s => { const t = { a: [0, 0, 0, 0], p: 0, q: 0, tc: [0, 0], tl: [0, 0] };
+    membros.forEach(m => { const v = m[g]?.[s]; if (!v) return; v.a.forEach((x, k) => t.a[k] += x); t.p += v.p; t.q += v.q;
+      ["tc", "tl"].forEach(k => { if (v[k]) { t[k][0] += v[k][0]; t[k][1] += v[k][1]; } }); }); z[g][s] = t; }); });
   return { z, membros, S0 };
 }
 /* ---------- Ficha: evolução anual (IF.data, junho e dezembro de cada ano desde dez/20) ----------
@@ -2111,6 +2162,8 @@ function renderFicha() {
           <div><span class="eyebrow">Em Minas Gerais</span><span class="big">${tot ? nf(sum4(aM.a) / tot * 100, 0) + "%" : "—"}</span></div></div>
         ${pos}
         <div class="tbl-wrap"><table><thead><tr><th>Finalidade</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">% do total</th></tr></thead><tbody>${fins.map((f, k) => `<tr><td>${f}</td><td class="num">${brl(a.a[k], 1)}</td><td class="num">${tot ? nf(a.a[k] / tot * 100, 1) + "%" : "—"}</td></tr>`).join("")}</tbody></table></div>
+        ${(() => { const tb = a.tc[0] + a.tl[0]; if (!tb) return "";        // taxa controlada × livre (fonte de recursos do SICOR)
+          return `<div class="tbl-wrap"><table><thead><tr><th>Taxa</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">% do total</th><th class="num">Contra o mesmo ponto</th></tr></thead><tbody>${[["Controlada (Plano Safra)", a.tc], ["Livre", a.tl]].map(([n, w]) => { const g = pct(w[0], w[1]); return `<tr><td>${n}</td><td class="num">${brl(w[0], 1)}</td><td class="num">${nf(w[0] / tb * 100, 1)}%</td><td class="num ${cls(g)}">${g == null ? "—" : sgn(g)}</td></tr>`; }).join("")}</tbody></table></div>`; })()}
         <div class="tbl-wrap"><table><thead><tr><th>Safra</th><th class="num">Contratado</th><th></th></tr></thead><tbody>${hist.map(x => `<tr><td>${safraLbl(x.s)}${x.s === S0 ? " (até " + dmy(D.meta.ref).slice(0, 5) + ")" : ""}</td><td class="num">${brl(x.v, 1)}</td><td></td></tr>`).join("")}</tbody></table></div>`,
         `Matriz de Dados do Crédito Rural (SICOR), Banco Central. ${i.tipo === "banco" ? "Soma das instituições do conglomerado prudencial." : ""} <a href="#safra">Ver aba Safra</a>.`);
     } else safraB = block("Crédito rural", "SICOR", `<p class="empty">Sem operações de crédito rural registradas no SICOR nas safras do painel.</p>`);
@@ -2234,6 +2287,8 @@ function renderFichaGrupo() {
           <div><span class="eyebrow">Operações</span><span class="big">${nf(a[4], 0)}</span></div>
           <div><span class="eyebrow">Em Minas Gerais</span><span class="big">${tot ? nf(sum4(cp.MG.a) / tot * 100, 0) + "%" : "—"}</span></div></div>
         <div class="tbl-wrap"><table><thead><tr><th>Finalidade</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">% do total</th><th class="num">Contra o mesmo ponto</th></tr></thead><tbody>${fins.map((f, k) => `<tr><td>${f}</td><td class="num">${brl(a[k], 1)}</td><td class="num">${tot ? nf(a[k] / tot * 100, 1) + "%" : "—"}</td><td class="num"><span class="${cls(pct(a[k], p[k]))}">${sgn(pct(a[k], p[k]))}</span></td></tr>`).join("")}</tbody></table></div>
+        ${(() => { const tx = D.cortes.tx?.[String(S0)]?.[g]?.BR; if (!tx) return ""; const c = tx.c || [0, 0], l = tx.l || [0, 0], tb = c[0] + l[0]; if (!tb) return "";
+          return `<div class="tbl-wrap"><table><thead><tr><th>Taxa</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">% do total</th><th class="num">Contra o mesmo ponto</th></tr></thead><tbody>${[["Controlada (Plano Safra)", c], ["Livre", l]].map(([n, w]) => { const gg = pct(w[0], w[1]); return `<tr><td>${n}</td><td class="num">${brl(w[0], 1)}</td><td class="num">${nf(w[0] / tb * 100, 1)}%</td><td class="num ${cls(gg)}">${gg == null ? "—" : sgn(gg)}</td></tr>`; }).join("")}</tbody></table></div>`; })()}
         <div class="tbl-wrap"><table><thead><tr><th>Safra</th><th class="num">Contratado</th></tr></thead><tbody>${hist.map(x => `<tr><td>${safraLbl(x.s)}${x.s === S0 ? " (até " + dmy(D.meta.ref).slice(0, 5) + ")" : ""}</td><td class="num">${brl(x.v, 1)}</td></tr>`).join("")}</tbody></table></div>
         ${contrib.length > 1 ? `<h3 style="margin-top:8px">Quem mais contratou no grupo</h3><div class="tbl-wrap"><table><thead><tr><th>Instituição</th><th class="num">Safra ${safraLbl(S0)}</th><th class="num">% do grupo</th><th class="num">Acumulado</th></tr></thead><tbody>${(() => { let ac = 0; return contrib.slice(0, 10).map(x => { ac += x.v; return `<tr><td>${linkFicha(x.i.id, esc(x.i.curto))}</td><td class="num">${brl(x.v, 1)}</td><td class="num">${nf(x.v / tot * 100, 1)}%</td><td class="num">${nf(ac / tot * 100, 0)}%</td></tr>`; }).join(""); })()}</tbody></table></div>` : ""}`,
         `Matriz de Dados do Crédito Rural (SICOR), Banco Central. Mesmo ponto: safra anterior até a mesma data. <a href="#safra">Ver aba Safra</a>.`);
@@ -2287,7 +2342,17 @@ let F = null, Ferr = "", carregandoF = false, T = null, Terr = "", carregandoT =
 function carregaFocus() { if (carregandoF) return; carregandoF = true; carregar("focus").then(d => { F = d; render(); }).catch(e => { Ferr = e.message; render(); }); }
 let MAPA = null;
 let RN = null, RNerr = "", carregandoRN = false;
-function carregaRN() { if (carregandoRN) return; carregandoRN = true; carregar("reneg").then(d => { RN = d; render(); }).catch(e => { RNerr = e.message; render(); }); }
+// filtro Taxa (o mesmo da aba Safra): reneg.json, reneg_c.json e reneg_l.json, cada um com a sua pasta por instituição
+let RN0 = null; const RNX = { c: null, l: null }, RNXST = {};
+function baseRN() {
+  if (!RN0) return null;
+  if (aba() !== "reneg" || !sufTx()) { RN = RN0; return "ok"; }
+  if (RNX[st.tx]) { RN = RNX[st.tx]; return "ok"; }
+  if (!RNXST[st.tx]) { const tx = st.tx; RNXST[tx] = "carregando";
+    carregar("reneg_" + tx).then(d => { RNX[tx] = d; RNXST[tx] = "ok"; render(); }).catch(() => { RNXST[tx] = "erro"; render(); }); }
+  return RNXST[st.tx];
+}
+function carregaRN() { if (carregandoRN) return; carregandoRN = true; carregar("reneg").then(d => { RN = RN0 = d; render(); }).catch(e => { RNerr = e.message; render(); }); }
 function carregaTerr() { if (carregandoT) return; carregandoT = true; carregar("territorio").then(d => { T = d; render(); }).catch(e => { Terr = e.message; render(); }); }
 let C = null, Cerr = "", carregandoC = false;
 function carregaCart() { if (carregandoC) return; carregandoC = true; carregar("carteira").then(d => { C = d; render(); }).catch(e => { Cerr = e.message; render(); }); }
@@ -2513,13 +2578,13 @@ function renderRural() {
 const rks = { uni: "crediminas", ind: "safra", dir: "desc", n: 25, ver: "inst" };
 const IND = [
   ["Tamanho e crescimento", [["cart", "Operações de crédito (balancete)"], ["amp", "Carteira ampliada (balancete)"], ["cresc", "Crescimento das operações de crédito em 12 meses"], ["cresc_amp", "Crescimento da carteira ampliada em 12 meses"], ["capt_cresc", "Crescimento das captações em 12 meses"]]],
-  ["Crédito rural", [["safra", "Contratação na safra corrente (SICOR)"], ["safra_var", "Contratação: variação sobre o mesmo ponto"], ["rur", "Carteira rural (Cosif)"], ["cresc_rur", "Crescimento da carteira rural em 12 meses"], ["p_rur", "Rural na carteira (%)"]]],
+  ["Crédito rural", [["safra", "Contratação na safra corrente (SICOR)"], ["safra_var", "Contratação: variação sobre o mesmo ponto"], ["rur", "Carteira rural (Cosif)"], ["cresc_rur", "Crescimento da carteira rural em 12 meses"], ["p_rur", "Rural na carteira (%)"], ["safra_livre", "Contratação a taxa livre na safra (SICOR)"], ["p_livre", "Taxa livre na contratação da safra (%)"]]],
   ["Risco", [["inad", "Inadimplência > 90 dias"], ["ap", "Ativos problemáticos (estágio 3)"], ["cob", "Cobertura dos ativos problemáticos"], ["basil", "Basileia"]]],
   ["Resultado", [["lucro", "Lucro ou sobras em 12 meses"], ["roe12", "ROE em 12 meses (balancetes)"], ["roa", "ROA anualizado"], ["efic", "Eficiência"], ["d_capt", "Captação / receita"], ["d_prov", "Provisão / receita"]]],
 ];
 const INDN = Object.fromEntries(IND.flatMap(([, l]) => l));
 const MENOR_MELHOR = ["inad", "ap", "efic", "d_capt", "d_prov"];
-const PCT_IND = ["cresc", "cresc_amp", "capt_cresc", "safra_var", "cresc_rur", "p_rur", "inad", "ap", "cob", "basil", "roe12", "roa", "efic", "d_capt", "d_prov"];
+const PCT_IND = ["cresc", "cresc_amp", "capt_cresc", "safra_var", "cresc_rur", "p_rur", "p_livre", "inad", "ap", "cob", "basil", "roe12", "roa", "efic", "d_capt", "d_prov"];
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-kuni],[data-kdir],[data-kn],[data-kver]"); if (!b) return;
   if (b.dataset.kver) rks.ver = b.dataset.kver;
@@ -2534,6 +2599,9 @@ function valorCentral(c, ind, cache) {
   if (["lucro", "roe12", "d_capt", "d_prov"].includes(ind)) { const r = (Q.agg[c.id] || {}).r12; const u = r && r[r.length - 1]; return u ? u[ind === "roe12" ? "roe" : ind] : null; }
   if (ind === "rur" || ind === "p_rur") { const m = c.membros.map(id => cache.cart.get(id)).filter(Boolean); if (!m.length) return null;
     const ru = m.reduce((a, x) => a + (x.rur || 0), 0), tt = m.reduce((a, x) => a + (x.tot || 0), 0); return ind === "rur" ? ru : tt > 0 ? ru / tt * 100 : null; }
+  if (ind === "safra_livre" || ind === "p_livre") { const S0 = D.meta.safra_atual; let l = 0, b = 0;
+    D.inst.filter(x => x.tipo === "coop" && (x.escopos || []).includes(c.id)).forEach(x => { const v = x.BR?.[S0]; if (!v) return; l += v.tl?.[0] || 0; b += (v.tl?.[0] || 0) + (v.tc?.[0] || 0); });
+    return ind === "safra_livre" ? (l || null) : (b >= 1 ? l / b * 100 : null); }
   if (ind === "safra" || ind === "safra_var") { const S0 = D.meta.safra_atual, z = { a: [0, 0, 0, 0], p: 0 };
     D.inst.filter(x => x.tipo === "coop" && (x.escopos || []).includes(c.id)).forEach(x => { const v = x.BR?.[S0]; if (!v) return; v.a.forEach((y, k) => z.a[k] += y); z.p += v.p; });
     const tot = sum4(z.a); return ind === "safra" ? (tot || null) : (z.p >= 1 ? pct(tot, z.p) : null); }
@@ -2546,6 +2614,8 @@ function valorRank(i, ind, cache) {
   if (["lucro", "roe12", "d_capt", "d_prov"].includes(ind)) { const r = cache.res.get(i.id); return r ? r.r12[ind === "roe12" ? "roe" : ind] : null; }
   if (["rur", "cresc_rur", "p_rur"].includes(ind)) { const c = cache.cart.get(i.id); return c ? c[ind] : null; }
   if (ind === "safra" || ind === "safra_var") { const sf = cache.saf.get(i.id); if (!sf) return null; const a = sf.z.BR[sf.S0]; const tot = sum4(a.a); return ind === "safra" ? tot : (a.p >= 1 ? pct(tot, a.p) : null); }
+  if (ind === "safra_livre" || ind === "p_livre") { const sf = cache.saf.get(i.id); if (!sf) return null; const a = sf.z.BR[sf.S0], l = a.tl[0], b = a.tl[0] + a.tc[0];
+    return ind === "safra_livre" ? (l || null) : (b >= 1 ? l / b * 100 : null); }
   return null;
 }
 function pontosAtencao(uni) {            // critérios objetivos sobre dados públicos, dentro do grupo escolhido
@@ -2574,14 +2644,14 @@ function renderRankings() {
   try {
     const cache = { res: new Map(Q.inst.map(i => [i.id, i])), cart: new Map(C.inst.map(i => [i.id, i])), saf: new Map() };
     const uni = P.inst.filter(i => rks.uni === "top5d" ? i.escopos.some(e => e === "top5" || e === "digitais") : i.escopos.includes(rks.uni));
-    if (["safra", "safra_var"].includes(rks.ind)) uni.forEach(i => { const sf = safraDaInst(i); if (sf) cache.saf.set(i.id, sf); });
+    if (["safra", "safra_var", "safra_livre", "p_livre"].includes(rks.ind)) uni.forEach(i => { const sf = safraDaInst(i); if (sf) cache.saf.set(i.id, sf); });
     const verCen = rks.ver === "central";
     // por central: uma linha por central de filiação das cooperativas do grupo
     const cen = verCen ? [...new Set(uni.filter(i => i.tipo === "coop").flatMap(i => i.escopos.filter(e => ehCentral(e))))].map(c => { const r = RECORTES.get(c) || {}, mb = P.inst.filter(i => i.tipo === "coop" && i.escopos.includes(c)).map(i => i.id);
       return { id: c, ehC: true, curto: r.nome || c, nome: `${mb.length} singular${mb.length > 1 ? "es" : ""}`, tipo: "coop", uf: r.uf || "", corC: r.cor, membros: mb, s: { [P.meta.ref]: (P.agg[c] || {})[P.meta.ref] || {} } }; }) : [];
     let lst = (verCen ? cen : uni).map(i => ({ i, v: valorRank(i, rks.ind, cache) })).filter(x => x.v != null && isFinite(x.v));
     lst.sort((a, b) => rks.dir === "asc" ? a.v - b.v : b.v - a.v);
-    const isPct = PCT_IND.includes(rks.ind), fmtV = (v) => isPct ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%" : rks.ind === "lucro" ? brlMi(v, janelaM(Q?.meta?.ref || FXD.d, 12), "fluxo") : rks.ind === "safra" ? brl(v, 1, janSafra(D.meta.safra_atual).filter(m => m <= D.meta.ref.slice(0, 7)), "fluxo") : biCart(v);
+    const isPct = PCT_IND.includes(rks.ind), fmtV = (v) => isPct ? nf(v, Math.abs(v) >= 100 ? 0 : 1) + "%" : rks.ind === "lucro" ? brlMi(v, janelaM(Q?.meta?.ref || FXD.d, 12), "fluxo") : rks.ind === "safra" || rks.ind === "safra_livre" ? brl(v, 1, janSafra(D.meta.safra_atual).filter(m => m <= D.meta.ref.slice(0, 7)), "fluxo") : biCart(v);
     const md = median(lst.map(x => x.v)), shown = lst.slice(0, rks.n);
     // instituição escolhida no filtro: barra destacada; fora das mostradas, aparece no fim com a posição real
     const kI = INSTG ? lst.findIndex(x => x.i.id === INSTG) : -1, extra = kI >= shown.length ? lst[kI] : null, barras = shown.concat(extra ? [extra] : []);
@@ -2595,13 +2665,13 @@ function renderRankings() {
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ranking">${g}</svg>`;
     let fx = "";
     if (INSTG) { const pI = P.inst.find(i => i.id === INSTG), noG = pI && uni.includes(pI);
-      if (pI && !noG && ["safra", "safra_var"].includes(rks.ind)) { const sf = safraDaInst(pI); if (sf) cache.saf.set(pI.id, sf); }
+      if (pI && !noG && ["safra", "safra_var", "safra_livre", "p_livre"].includes(rks.ind)) { const sf = safraDaInst(pI); if (sf) cache.saf.set(pI.id, sf); }
       const vI = pI ? valorRank(pI, rks.ind, cache) : null, ok = vI != null && isFinite(vI), pos = ok ? (noG ? kI + 1 : lst.filter(x => rks.dir === "asc" ? x.v < vI : x.v > vI).length + 1) : null;
       fx = faixaInst({ i: pI, contra: rNome(rks.uni), falta: !pI ? "fora do IF.data nesta data" : !ok ? `sem dado de ${INDN[rks.ind].toLowerCase()}` : "", meta: noG ? "" : `Fora do grupo ${esc(rNome(rks.uni))}: a posição mostra onde a instituição ficaria.`, kpis: ok ? `<div class="kpis">
         ${kpiBox(noG ? "Posição no grupo" : "Posição contra o grupo", `${pos}ª`, "", `de ${lst.length + (noG ? 0 : 1)} · ${rks.dir === "asc" ? "menor primeiro" : "maior primeiro"}`, "flat", esc(INDN[rks.ind]))}
         ${kpiBox(esc(INDN[rks.ind]), fmtV(vI), "", md == null ? "" : `${vI >= md ? "acima" : "abaixo"} da mediana`, "flat", `mediana do grupo: ${md == null ? "—" : fmtV(md)}`)}
         ${kpiBox("Operações de crédito", pFmt("cart", pI.s[P.meta.ref]?.cart), "", `ampliada ${pFmt("amp", pI.s[P.meta.ref]?.amp)}`, "flat", `${ym(P.meta.ref)} · balancete`)}</div>` : "" }); }
-    const fonte = { safra: "SICOR", safra_var: "SICOR", rur: "Cosif", cresc_rur: "Cosif", p_rur: "Cosif", lucro: "Cosif (12 meses)", roe12: "Cosif (12 meses)", d_capt: "Cosif (12 meses)", d_prov: "Cosif (12 meses)" }[rks.ind] || "IF.data";
+    const fonte = { safra: "SICOR", safra_var: "SICOR", safra_livre: "SICOR", p_livre: "SICOR", rur: "Cosif", cresc_rur: "Cosif", p_rur: "Cosif", lucro: "Cosif (12 meses)", roe12: "Cosif (12 meses)", d_capt: "Cosif (12 meses)", d_prov: "Cosif (12 meses)" }[rks.ind] || "IF.data";
     const refF = fonte === "SICOR" ? `até ${dmy(D.meta.ref)}` : fonte.startsWith("Cosif") ? ym(fonte.includes("12") ? Q.meta.ref : C.meta.refs.cosif) : ym(P.meta.ref);
     const linhaR = (x, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${instCor2(x.i)}"></span><span>${x.i.ehC ? `<b>${esc(x.i.curto)}</b>` : linkFicha(x.i.id, esc(x.i.curto))}${x.i.central ? `<span class="tag">${x.i.central === "crediminas" ? "Crediminas" : "Cecremge"}</span>` : ""}<small>${esc(x.i.nome.slice(0, 50))}${x.i.uf ? " · " + x.i.uf : ""}</small></span></div></td><td class="num"><b>${fmtV(x.v)}</b></td><td class="num">${md == null ? "—" : (x.v >= md ? "acima" : "abaixo")}</td><td class="num">${pFmt("cart", x.i.s[P.meta.ref]?.cart)}</td></tr>`;
     const rows = (kI >= 0 ? linhaR(lst[kI], kI, "selp pino") : "") + lst.map((x, k) => linhaR(x, k, x.i.id === INSTG ? "selp" : "")).join("");
@@ -2975,11 +3045,18 @@ function renderTerr() {
   const pronto = garanteTerrUF(ts.uf), selUF = `<label class="fgroup"><span class="flabel">Estado</span><select class="sel" data-tufsel aria-label="Estado">${["BR", ...UFS_ORD].map(u => `<option value="${u}"${u === ts.uf ? " selected" : ""}${legado && u !== "MG" ? " disabled" : ""}>${u === "BR" ? "Brasil (todos)" : esc(UFN[u])}</option>`).join("")}</select></label>`;
   if (pronto !== true) { $("#filters").innerHTML = `<div class="frow">${selUF}</div>`; $("#view").innerHTML = `<p class="empty">${pronto === "erro" ? `Os dados ${emUF(ts.uf)} não carregaram (${esc(TERR_ERR[ts.uf])}). Recarregue a página ou escolha outro estado.` : `Carregando os dados ${emUF(ts.uf)}…`}</p>`; return; }
   TC = ts.uf === "BR" ? T : TUF[ts.uf]; MAPA = MAPAS[ts.uf];
+  // filtro Taxa (o mesmo da aba Safra): cada arquivo traz "tx" com os mesmos campos só da taxa controlada ou só da livre
+  const selTx = `<div class="fgroup"><span class="flabel">Taxa</span><div class="seg">${[["t", "Todas"], ["c", "Controlada"], ["l", "Livre"]].map(([k, n]) => `<button type="button" data-tx="${k}" aria-pressed="${st.tx === k}">${n}</button>`).join("")}</div></div>`;
+  if (sufTx()) {
+    const z = TC.tx?.[st.tx];
+    if (!z) { $("#filters").innerHTML = `<div class="frow">${selUF}${selTx}</div>`; $("#view").innerHTML = `<p class="empty">Sem atualização: o recorte por taxa do território entra na próxima rodada da rotina do território (às terças). <button type="button" class="sel" data-tx="t">Voltar para todas as taxas</button></p>`; return; }
+    TC = { ...TC, ...z };
+  }
   cid = 0;
   if (!TC.mun_p) ts.prog = "tot";
   if (!tNivs().some(x => x[0] === tNivel())) { if (ts.uf === "BR") ts.nivelBR = "uf"; else ts.nivel = "mun"; }
   const BRv = ts.uf === "BR", sitUF = !BRv && !legado ? T.meta.ufs[ts.uf] : null, nmUF = BRv ? "Brasil" : UFN[ts.uf];
-  $("#filters").innerHTML = `<div class="frow">${selUF}<div class="fgroup"><span class="flabel">Finalidade</span><div class="seg">${T_FIN.map(([k, n]) => `<button type="button" data-tfin="${k}" aria-pressed="${ts.fin === k}">${n}</button>`).join("")}</div></div>
+  $("#filters").innerHTML = `<div class="frow">${selUF}${selTx}<div class="fgroup"><span class="flabel">Finalidade</span><div class="seg">${T_FIN.map(([k, n]) => `<button type="button" data-tfin="${k}" aria-pressed="${ts.fin === k}">${n}</button>`).join("")}</div></div>
     ${TC.mun_p ? `<div class="fgroup"><span class="flabel">Programa</span><div class="seg">${T_PROG.map(([k, n]) => `<button type="button" data-tprog="${k}" aria-pressed="${ts.prog === k}">${n}</button>`).join("")}</div></div>` : ""}
     <div class="fgroup"><span class="flabel">Nível</span><div class="seg">${tNivs().map(([k, n]) => `<button type="button" data-tniv="${k}" aria-pressed="${tNivel() === k}">${n}</button>`).join("")}</div></div>
     <div class="fgroup"><span class="flabel">Cor do mapa</span><div class="seg">${T_MET.map(([k, n]) => `<button type="button" data-tmet="${k}" aria-pressed="${ts.met === k}">${n}</button>`).join("")}</div></div></div>`;
@@ -2989,7 +3066,7 @@ function renderTerr() {
     const cobF = (() => { const sm = okSafra ? D?.serie?.sfn?.[gUF] : null; if (!sm) return null;
       const soma = (S, n) => { const t = [0, 0, 0, 0]; (sm[String(S)] || []).slice(0, n).forEach(r => { for (let i = 0; i < 4; i++) t[i] += r[i]; }); const T_ = t.reduce((a, b) => a + b, 0); return T_ ? t.map(x => x / T_ * 100) : null; };
       return { a: soma(TC.meta.safra, TC.meta.mes_limite + 1), t: soma(TC.meta.safra - 1, 12) }; })();
-    const S0 = TC.meta.safra, A = tAgg(), finN = T_FIN.find(x => x[0] === ts.fin)[1].toLowerCase() + (ts.prog !== "tot" ? " · " + T_PROG.find(x => x[0] === ts.prog)[1] : ""), nivN = tNivs().find(x => x[0] === tNivel())[1].toLowerCase();
+    const S0 = TC.meta.safra, A = tAgg(), finN = T_FIN.find(x => x[0] === ts.fin)[1].toLowerCase() + (ts.prog !== "tot" ? " · " + T_PROG.find(x => x[0] === ts.prog)[1] : "") + (sufTx() ? (st.tx === "c" ? " · taxa controlada" : " · taxa livre") : ""), nivN = tNivs().find(x => x[0] === tNivel())[1].toLowerCase();
     const rows = Object.entries(A).map(([k, x]) => ({ k, ...x, v: x.p > 0.05 ? pct(x.a, x.p) : null, pn: x.pa ? x.pr / x.pa * 100 : null })).filter(r => r.a > 0 || r.p > 0).sort((a, b) => b.a - a.a);
     const tot = rows.reduce((s_, r) => s_ + r.a, 0), totP = rows.reduce((s_, r) => s_ + r.p, 0), totT = rows.reduce((s_, r) => s_ + r.t, 0);
     const nMun = Object.keys(TC.mun).filter(c => tVal(tLinha(c), 0) > 0).length, top10 = tot ? rows.slice(0, 10).reduce((s_, r) => s_ + r.a, 0) / tot * 100 : null;
@@ -3084,6 +3161,8 @@ function colunas(pts, o = {}) {      // barras verticais mensais; p.a = mesmo m�
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "Série mensal")}">${grid}${bars}</svg>`;
 }
 function renderReneg() {
+  if (precisa(["reneg", "safra"])) { const bs = baseRN();
+    if (bs !== "ok") { esperando(bs === "erro" ? `Sem atualização: a base de renegociações ${st.tx === "c" ? "a taxa controlada" : "a taxa livre"} ainda não foi gerada pela rotina. <button type="button" class="sel" data-tx="t">Voltar para todas as taxas</button>` : "Carregando as renegociações da taxa escolhida…"); return; } }
   if (!precisa(["reneg", "safra"])) { esperando(RNerr ? `A base de renegociações não carregou (${esc(RNerr)}). Recarregue a página.` : "Carregando as renegociações de dívidas rurais…"); return; }
   if (!MAPAS.BR && !renderReneg._m) { renderReneg._m = 1; fetch("mapas/BR.json").then(r => r.json()).then(m => { MAPAS.BR = m; render(); }).catch(() => {}); }
   cid = 0; registraRecortes(RN.escopos);
@@ -3114,11 +3193,12 @@ function renderReneg() {
   $("#filters").innerHTML = `<div class="frow">${seletorRecorte(ids, rns.esc, (id) => { rns.esc = id; rns.all = false; salvaRN(); })}${seletorInst(listaUnica(RN.inst, idRN, r => Object.values(r.bl || {}).flat().reduce((a, z) => a + (z[1] || 0), 0)))}
     <label class="fgroup"><span class="flabel">Programa de renegociação</span><select class="sel" data-rnbl aria-label="Base legal da renegociação">${opts.map(([k, n]) => `<option value="${k}"${k === rns.bl ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label></div>
     <div class="frow"><div class="fgroup"><span class="flabel">Safra</span><div class="seg">${SAFRAS.map(s => `<button type="button" data-rnsafra="${s}" aria-pressed="${s === Sx}">${safraLbl(s)}${s === SAr ? " (corrente)" : ""}</button>`).join("")}</div></div>
-    <div class="fgroup"><span class="flabel">Período da safra</span><div class="seg">${PER.map(p => `<button type="button" data-rnper="${p[0]}" aria-pressed="${rns.per === p[0]}"${pOn(p) ? (p[0] === "safra" ? "" : ` title="${MES[p[2]]}–${MES[p[3]]}"`) : ` disabled title="Período ainda não começou na safra ${safraLbl(Sx)}"`}>${p[1]}</button>`).join("")}</div></div></div>`;
+    <div class="fgroup"><span class="flabel">Período da safra</span><div class="seg">${PER.map(p => `<button type="button" data-rnper="${p[0]}" aria-pressed="${rns.per === p[0]}"${pOn(p) ? (p[0] === "safra" ? "" : ` title="${MES[p[2]]}–${MES[p[3]]}"`) : ` disabled title="Período ainda não começou na safra ${safraLbl(Sx)}"`}>${p[1]}</button>`).join("")}</div></div>
+    <div class="fgroup"><span class="flabel">Taxa da operação nova</span><div class="seg">${[["t", "Todas"], ["c", "Controlada"], ["l", "Livre"]].map(([k, n]) => `<button type="button" data-tx="${k}" aria-pressed="${st.tx === k}" title="${k === "c" ? "Fonte com taxa do Plano Safra (controlada ou equalizada)" : k === "l" ? "Fonte com taxa negociada (não controlada)" : "Todas as fontes"}">${n}</button>`).join("")}</div></div></div>`;
   const lk = `<a href="${esc(RN.meta.url)}" target="_blank" rel="noopener">microdados do SICOR, Banco Central</a>`;
   $("#stamp").textContent = `SICOR até ${dmy(ref)} · atualizado em ${dmy(RN.meta.atualizado)}`;
   // instituição escolhida: a análise (indicadores, meses, peso, estados, bases legais e perfil) passa a ser dela; faixa e lista de instituições seguem o recorte
-  const ai = INSTG ? instArq("reneg", INSTG) : null, pidR = "i:" + INSTG;
+  const ai = INSTG ? instArq("reneg" + sufTx(), INSTG) : null, pidR = "i:" + INSTG;
   if (ai?.st === "ok" && !RN.serie[pidR]) RN.serie[pidR] = ai.d.serie;
   const siS = INSTG ? safraInst() : "";                        // contratações da instituição, para o peso da renegociação
   const Ec = ai?.st === "ok" ? pidR : rns.esc, semPer = Ec !== rns.esc && !tot(Ec, rns.bl, mesesA)[0];   // sem renegociação no período: mostra o recorte
@@ -3157,7 +3237,7 @@ function renderReneg() {
   const linha = (s) => { const o = []; for (let i = 0; i <= (s === Sx ? ult : 11); i++) { const m = ymDe(s, i), r = A[m]; if (contr[m]) o.push({ d: ymDe(Sx, i), v: (r ? r[1] : 0) / contr[m] * 100 }); } return o; };
   const linhas = [{ name: safraLbl(Sx), pts: linha(Sx), c: cA, w: 3 }].concat(temAnt ? [{ name: safraLbl(Sx - 1), pts: linha(Sx - 1), c: css("--grafite-2"), w: 1.6, dash: "4 3" }] : []);
   const pAt = soma(sr?.mes, mesesA)[0], cAt = [...mesesA].reduce((a, m) => a + (contr[m] || 0), 0), pAn = soma(sr?.mes, mesesB)[0], cAn = [...mesesB].reduce((a, m) => a + (contr[m] || 0), 0);
-  const pesoTxt = cAt ? `No período escolhido, a renegociação equivaleu a ${nf(pAt / cAt * 100, 1)}% do crédito rural contratado por ${esc(nmE)}${temAnt && cAn ? ` (${ptoAnt}: ${nf(pAn / cAn * 100, 1)}%)` : ""}.` : "";
+  const pesoTxt = cAt ? `No período escolhido, a renegociação${sufTx() ? (st.tx === "c" ? " a taxa controlada" : " a taxa livre") : ""} equivaleu a ${nf(pAt / cAt * 100, 1)}% do crédito rural contratado${sufTx() ? " (todas as taxas)" : ""} por ${esc(nmE)}${temAnt && cAn ? ` (${ptoAnt}: ${nf(pAn / cAn * 100, 1)}%)` : ""}.` : "";
   const peso = Object.keys(contr).length ? tsChart(linhas, { unit: "%", fmt: v => nf(v, 0), dots: true, h: 220, label: "Renegociação sobre contratações" }) : `<p class="empty">${okS ? "Sem contratações do SICOR para este recorte." : "Carregando as contratações do estado…"}</p>`;
   // UF, programa e origem: soma dos trimestres da safra que cobrem o período
   const junta = (k) => { const o = {}; qs(Sx).forEach(q => { const z = sr?.q?.[q]?.[k]; if (!z) return; if (Array.isArray(z)) z.forEach((v, i) => o[i] = (o[i] || 0) + v); else Object.entries(z).forEach(([a, v]) => o[a] = (o[a] || 0) + v); }); return o; };
@@ -3229,6 +3309,7 @@ function renderReneg() {
     <section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
       <p><b>Base.</b> Microdados do SICOR, Banco Central: tabela de operações de renegociação (as operações novas, com instituição, UF, programa, emissão e vencimento) e lista de renegociações (cada contrato original, com o valor renegociado e a base legal). Operações emitidas desde ${mesAno(RN.meta.desde.slice(0, 7))}, até ${dmy(ref)}. Os microdados chegam com duas a três semanas de atraso; números divulgados pelo BC em nota à imprensa podem ir além desta data.</p>
       <p><b>Safra e período.</b> Safra de julho a junho, pela data de emissão da operação nova. Trimestres: jul–set, out–dez, jan–mar e abr–jun; semestres: jul–dez e jan–jun. A comparação é sempre com o mesmo período da safra anterior; na safra corrente, até o mesmo mês dos microdados.</p>
+      <p><b>Taxa.</b> O filtro Taxa usa a fonte de recursos da operação nova (a tabela de renegociação tem a mesma estrutura da tabela de operações do SICOR), com o mesmo critério da aba Safra. O peso sobre as contratações continua contra todo o crédito contratado, de todas as taxas.</p>
       <p><b>Base legal.</b> Cada renegociação traz o código da base legal. A norma de cada código vem da <a href="${esc(RN.url_bases || "https://www.bcb.gov.br/htms/sicor/Base_Legal_Renegociacao.csv")}" target="_blank" rel="noopener">tabela de bases legais do SICOR</a>, publicada pelo BC e baixada a cada rodada; o painel escreve o nome num padrão único: MCR na frente, com a resolução entre parênteses (ex.: MCR 2-6-7 (Res. CMN 4.883)); sem MCR, medida provisória / resolução (ex.: MP 1.376/2026 / Res. CMN 5.330 e 5.340/2026); senão a resolução, lei ou decreto. Códigos da mesma norma, que no SICOR separam artigos, são somados numa linha só. A descrição oficial de cada código aparece ao passar o mouse sobre o nome. Código novo entra sozinho, com o nome montado a partir da tabela do BC, e um aviso no fim da aba pede conferência. O filtro de programa mostra só as bases com operações no período escolhido.</p>
       ${(RN.outras || []).length ? `<p><b>Demais bases (abaixo de R$ 100 milhões desde ${mesAno(RN.meta.desde.slice(0, 7))}).</b> ${RN.outras.map(b => `${esc(b.cod)} (${esc(rnCods(b))}, ${brlMi(b.v)})`).join("; ")}.</p>` : ""}
       <p><b>Conglomerado.</b> Na lista de instituições, a visão por conglomerado soma as singulares, centrais e o banco cooperativo de cada sistema (Sicoob, Sicredi, Cresol e demais) e junta os bancos do mesmo conglomerado prudencial (IF.data). A visão por instituição mostra cada CNPJ.</p>
@@ -3313,6 +3394,39 @@ function renderRuralSFN() {
     const menL = [["20701", "PF", "#5A6B8C"], ["20689", "PJ", "#C08A2E"]].map(([c, n, co]) => ({ name: n, pts: (sg[c]?.p || []).slice(-24).map(x => ({ d: x.d, v: x.v / 1000 })), c: co, w: 2 }));
     const sgsL = [["21148", "PF total", cor("#2B2F33"), 2.5], ["21146", "PF taxa de mercado", "#C2562C", 1.6], ["21147", "PF taxa regulada", "#C08A2E", 1.6], ["21136", "PJ total", "#5A6B8C", 1.6]].map(([c2, n, co2, w]) => ({ name: n, pts: (sg[c2]?.p || []).slice(-36).map(x => ({ d: x.d, v: x.v })), c: co2, w }));
     const lS = `<a href="${esc(C.meta.url_sgs)}" target="_blank" rel="noopener">SGS, Banco Central</a>`;
+    // ---------- crédito rural por tipo de taxa (SGS): taxas reguladas × taxas de mercado, PF e PJ, Brasil
+    const txB = (() => {
+      const has = ["20700", "20699", "20688", "rpj_merc"].every(c => sg[c]?.p?.length);
+      if (!has) { const er = (C.meta.erros || []).find(e => e.startsWith("rural por taxa")); return block("Crédito rural por tipo de taxa · SGS", "Brasil", `<p class="empty">Sem atualização${er ? ": " + esc(er) : ": séries ainda não carregadas pela rotina"}.</p>`, lS); }
+      const soma = (a, b) => { const m = new Map((sg[b]?.p || []).map(x => [x.d, x.v])); return (sg[a]?.p || []).filter(x => m.has(x.d)).map(x => ({ d: x.d, v: x.v + m.get(x.d) })); };
+      const reg = soma("20700", "20688"), mer = soma("20699", "rpj_merc");
+      const a12 = (a) => a.map((x, i) => i >= 11 ? { d: x.d, v: a.slice(i - 11, i + 1).reduce((s2, z) => s2 + z.v, 0) } : null).filter(Boolean);
+      const rA = a12(reg), mA = a12(mer), lr = lastP(rA), lm = lastP(mA), lr0 = lr ? at12(rA, lr.d) : null, lm0 = lm ? at12(mA, lm.d) : null;
+      const gR = lr && lr0 ? pct(lr.v, lr0.v) : null, gM = lm && lm0 ? pct(lm.v, lm0.v) : null;
+      const shN = lr && lm ? lm.v / (lr.v + lm.v) * 100 : null, sh0 = lr0 && lm0 ? lm0.v / (lr0.v + lm0.v) * 100 : null;
+      const dRef = lr?.d || C.meta.refs.sgs, jan = janelaM(dRef, 12);
+      const k = `<div class="kpis">
+        ${kpiBox("Concessões a taxas reguladas · 12 meses", ...vU(lr?.v, jan, "fluxo", 0), `${arrow(gR)}${sgn(gR)} sobre os 12 meses anteriores`, cls(gR), `${ym(dRef)} · PF + PJ · SGS 20700 + 20688`)}
+        ${kpiBox("Concessões a taxas de mercado · 12 meses", ...vU(lm?.v, jan, "fluxo", 0), `${arrow(gM)}${sgn(gM)} sobre os 12 meses anteriores`, cls(gM), `${ym(dRef)} · PF + PJ · SGS 20699 + (20689 − 20688)`)}
+        ${kpiBox("Taxas de mercado no total concedido", nf(shN, 1), "%", sh0 != null ? `${sgn(shN - sh0, 1, " p.p.")} em 12 meses` : "", "flat", "acumulado em 12 meses")}
+      </div>`;
+      const linA = [{ name: "Reguladas", pts: rA.slice(-36).map(x => ({ d: x.d, v: x.v / 1000 })), c: cor("#2B2F33"), w: 2.6 }, { name: "Mercado", pts: mA.slice(-36).map(x => ({ d: x.d, v: x.v / 1000 })), c: "#C2562C", w: 2.2 }];
+      const shL = [{ name: "Mercado no total", pts: rA.slice(-36).map(x => { const m = mA.find(z => z.d === x.d); return m ? { d: x.d, v: m.v / (x.v + m.v) * 100 } : null; }).filter(Boolean), c: "#C2562C", w: 2.4 }];
+      const txL = [["20770", "PF reguladas", cor("#2B2F33"), 2.4], ["20769", "PF mercado", "#C2562C", 2.2], ["20759", "PJ reguladas", "#5A6B8C", 1.6], ["20758", "PJ mercado", "#C08A2E", 1.6]]
+        .map(([c2, n, co2, w]) => ({ name: n, pts: (sg[c2]?.p || []).slice(-36).map(x => ({ d: x.d, v: x.v })), c: co2, w }));
+      const sRow = (n, r, m, t2) => { const c = (cod) => { const a = sg[cod]?.p, l = lastP(a), y = l ? at12(a, l.d) : null, g = l && y ? pct(l.v, y.v) : null;
+          return l ? `<td class="num">${biCart(l.v / 1000, l.d)}<small class="${cls(g)}">${sgn(g)} em 12m</small></td>` : `<td class="num">—</td>`; };
+        const lr2 = lastP(sg[r]?.p), lt = lastP(sg[t2]?.p);
+        return `<tr><td>${n}</td>${c(r)}${c(m)}${c(t2)}<td class="num">${lr2 && lt && lt.v ? nf((lt.v - lr2.v) / lt.v * 100, 1) + "%" : "—"}</td></tr>`; };
+      const sRef = lastP(sg["20609"]?.p)?.d;
+      return `<h3 style="margin:28px 0 4px">Taxas reguladas × taxas de mercado</h3>
+        <p class="lede">Concessões, saldo e taxa média do crédito rural com recursos direcionados, separados pelo tipo de taxa. Taxa regulada: fixada pelo CMN no Plano Safra (inclui equalizadas). Taxa de mercado: negociada com o produtor (LCA e poupança não controladas, recursos livres). Brasil, todo o SFN. O recorte por instituição está na aba <a href="#safra">Safra</a>, filtro Taxa.</p>
+        ${k}
+        <div class="grid2">${block("Concessões rurais em 12 meses por tipo de taxa", `${rotBi(false)} · acumulado em 12 meses · Brasil`, tsChart(fxSer(linA, "fluxo"), { fmt: v => nf(v, 0), label: "Concessões rurais por taxa" }), `Reguladas: SGS 20700 (PF) + 20688 (PJ). Mercado: SGS 20699 (PF) + PJ total 20689 − PJ reguladas 20688. ${lS}`)}
+          ${block("Peso das taxas de mercado nas concessões rurais", "% do total concedido em 12 meses · Brasil", tsChart(shL, { unit: "%", fmt: v => nf(v, 1), label: "Peso das taxas de mercado" }), `Mesmas séries · ${lS}`)}</div>
+        <div class="grid2">${block("Taxa média de juros das concessões rurais", "% a.a., ponderada pelo valor concedido · Brasil", tsChart(txL, { unit: "%", fmt: v => nf(v, 1), label: "Taxa média rural" }), `SGS 20770 e 20769 (PF), 20759 e 20758 (PJ) · ${lS}`)}
+          ${block("Saldo do crédito rural por tipo de taxa", `${sRef ? ym(sRef) : ""} · Brasil · recursos direcionados`, `<div class="tbl-wrap"><table><thead><tr><th>Tomador</th><th class="num">Reguladas</th><th class="num">Mercado</th><th class="num">Total</th><th class="num">% mercado</th></tr></thead><tbody>${sRow("Pessoa física", "20608", "20607", "20609")}${sRow("Pessoa jurídica", "20596", "20595", "20597")}</tbody></table></div>`, `SGS 20608, 20607 e 20609 (PF); 20596, 20595 e 20597 (PJ). % mercado = total menos reguladas. ${lS}`)}</div>`;
+    })();
     $("#view").innerHTML = `<div><div class="eyebrow">Dados públicos do Banco Central · sistema como um todo</div><h2>Crédito rural no Sistema Financeiro Nacional</h2>
       <p class="lede">Estoque, inadimplência, atraso e concessões do crédito rural no SFN, por segmento (bancos e cooperativas) e por UF do tomador. A contratação por instituição está na aba <a href="#safra">Safra de crédito rural / contratações</a>; o estoque de cada sistema, central ou cooperativa, na aba <a href="#rural">Carteira rural / estoque</a>.</p></div>
       ${ctrl}
@@ -3324,7 +3438,8 @@ function renderRuralSFN() {
       <div class="grid2">${block(`Carteira rural por segmento · ${gN}`, `Índice, ${ym(s.sfn?.[vr.corte]?.[0]?.d || R.scr.ref)} = 100 · ${cN}`, tsChart(cartL, { fmt: v => nf(v, 0), label: "Carteira rural indexada" }), `UF do tomador · ${linkR("scr")}`)}
         ${block("Inadimplência rural · SGS", "% da carteira, recursos direcionados · Brasil", tsChart(sgsL, { unit: "%", fmt: v => nf(v, 1), label: "Inadimplência rural SGS" }), `SGS 21148, 21146, 21147 e 21136 · ${lS}`)}</div>
       <div class="grid2">${block("Ritmo das concessões rurais", "Acumulado em 12 meses, variação sobre os 12 meses anteriores (% nominal) · Brasil", tsChart(yoyL, { unit: "%", fmt: v => nf(v, 1), label: "Concessões rurais 12 meses" }), `SGS 20701 (PF) e 20689 (PJ), recursos direcionados. Total = soma das duas. ${lS}`)}
-        ${block("Concessões rurais mensais", `${rotBi(false)} por mês · Brasil`, tsChart(fxSer(menL, "fluxo"), { fmt: v => nf(v, 1), label: "Concessões rurais mensais" }), `SGS 20701 e 20689 · ${lS}`)}</div>`;
+        ${block("Concessões rurais mensais", `${rotBi(false)} por mês · Brasil`, tsChart(fxSer(menL, "fluxo"), { fmt: v => nf(v, 1), label: "Concessões rurais mensais" }), `SGS 20701 e 20689 · ${lS}`)}</div>
+      ${txB}`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
@@ -3959,6 +4074,8 @@ function fxBarra() {
     : `<b>Valores em US$.</b> Convertidos pela PTAX de venda: ${FXD.tipo === "fluxo" ? `média de ${p}` : `fim de ${p}`}, R$ ${nf(k, 4)} por US$. Saldos pela PTAX do último dia útil do mês da data-base; fluxos pela PTAX média dos meses do período. Percentuais e variações calculados em reais. ${lk}.`}</div>`;
 }
 function render() {
+  if (D0 && aba() !== "safra") D = D0;
+  if (RN0 && aba() !== "reneg") RN = RN0;
   FXD = fxContexto();
   $("#prefs").innerHTML = prefsHTML(); $("#fxbar").innerHTML = fxBarra();
   $("#titulo").innerHTML = EN() ? "Credit Dashboard <span>· Brazilian financial system, credit unions and agribusiness</span>" : "Dashboard de Crédito <span>· SFN, SNCC e Agro</span>";
@@ -3996,7 +4113,7 @@ render();
 if (EN() || PREF.cur === "usd") prefsCarregar().then(render);
 carregar("status").then(s => { STATUS = s; render(); }).catch(() => { STATUS_ERR = true; render(); });
 carregar("safra").then(d => {
-  D = d;
+  D = D0 = d;
   if (!escopo(st.esc)) st.esc = "sfn";
   if (!d.meta.safras_sel.includes(st.safra)) st.safra = d.meta.safra_atual;
   $("#stamp").textContent = `SICOR até ${dmy(d.meta.ref)} · atualizado em ${dmy(d.meta.atualizado)}`;

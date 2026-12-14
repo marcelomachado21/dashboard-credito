@@ -23,7 +23,11 @@ HOJE = datetime.date.today().isoformat()
 
 BASES = [  # (arquivo, script, pasta de brutos)
     ("safra", "atualiza_sicor.py", os.path.join(RAW, "sicor")),
+    ("safra_c", "atualiza_sicor.py --taxa=c", os.path.join(RAW, "sicor")),    # só taxa controlada (filtro Taxa da aba Safra)
+    ("safra_l", "atualiza_sicor.py --taxa=l", os.path.join(RAW, "sicor")),    # só taxa livre
     ("reneg", "atualiza_reneg.py", os.path.join(RAW, "sicor")),      # depois da safra: usa os recortes dela
+    ("reneg_c", "atualiza_reneg.py --taxa=c", os.path.join(RAW, "sicor")),    # só taxa controlada (filtro Taxa da aba Renegociação)
+    ("reneg_l", "atualiza_reneg.py --taxa=l", os.path.join(RAW, "sicor")),    # só taxa livre
     ("risco", "atualiza_risco.py", os.path.join(RAW, "bcb")),
     ("posicao", "atualiza_posicao.py", os.path.join(RAW, "bcb")),
     ("historico", "atualiza_historico.py", os.path.join(RAW, "bcb")),   # depois da posição: usa a lista de instituições, os recortes e a carteira dela
@@ -35,7 +39,7 @@ BASES = [  # (arquivo, script, pasta de brutos)
     ("concentracao", "atualiza_concentracao.py", os.path.join(RAW, "cdsfn")),   # 1ª segunda do mês; usa a posição (universo)
 ]
 EXTRA = {}     # arquivos gerados pelo mesmo script, validados e trocados à parte
-SUBDIR = {"safra": ["safra_uf", "safra_inst"], "reneg": ["reneg_inst"], "carteira": ["carteira_inst"], "territorio": ["territorio_uf"]}   # arquivos por UF e por instituição, trocados junto com o arquivo principal
+SUBDIR = {"safra": ["safra_uf", "safra_inst"], "safra_c": ["safra_c_uf", "safra_c_inst"], "safra_l": ["safra_l_uf", "safra_l_inst"], "reneg": ["reneg_inst"], "reneg_c": ["reneg_c_inst"], "reneg_l": ["reneg_l_inst"], "carteira": ["carteira_inst"], "territorio": ["territorio_uf"]}   # arquivos por UF e por instituição, trocados junto com o arquivo principal
 SEMPRE = {"concentracao": ["concentracao_controle.json", "baixas.json"]}   # controle da carga e baixas para prejuízo (conferidas no script): gravados sempre que o script roda até o fim
 
 
@@ -76,6 +80,28 @@ def chk_safra(n, a):
     if len(n["inst"]) <= 350: raise AssertionError(f"só {len(n['inst'])} instituições no SICOR")
     for g in ("coop_mg", "top5", "crediminas", "cong_sicoob"):
         if g not in n["comp"][str(S)]: raise AssertionError(f"recorte {g} ausente na safra")
+
+
+def chk_safra_tx(n, a, tx):
+    """Arquivos só de taxa controlada ou livre: mesma referência do arquivo de todas as taxas e soma coerente com ele."""
+    m = n["meta"]; nao_recua(m["ref"], (a or {}).get("meta", {}).get("ref"), "referência do SICOR")
+    if m.get("taxa") != tx: raise AssertionError(f"arquivo de taxa {m.get('taxa')} no lugar de {tx}")
+    tot = ler(os.path.join(DATA, "safra.json")) or {}
+    if tot and tot["meta"]["ref"] != m["ref"]: raise AssertionError(f"referência {m['ref']} diferente da safra de todas as taxas ({tot['meta']['ref']})")
+    S = m["safra_atual"]; v = sum(sum(r[:4]) for r in n["serie"]["sfn"]["BR"][str(S - 1)])
+    if tot:
+        t = sum(sum(r[:4]) for r in tot["serie"]["sfn"]["BR"][str(S - 1)])
+        faixa(v / t * 100 if t else None, 45 if tx == "c" else 10, 90 if tx == "c" else 55, f"peso da taxa {tx} na safra {S - 1} do SFN (%)")
+
+
+def chk_reneg_tx(n, a, tx):
+    """Renegociações só de taxa controlada ou livre: mesma referência do arquivo de todas as taxas e total menor que ele."""
+    m = n["meta"]; nao_recua(m["ref"], (a or {}).get("meta", {}).get("ref"), "referência das renegociações")
+    if m.get("taxa") != tx: raise AssertionError(f"arquivo de taxa {m.get('taxa')} no lugar de {tx}")
+    tot = ler(os.path.join(DATA, "reneg.json")) or {}
+    if tot and tot["meta"]["ref"] != m["ref"]: raise AssertionError(f"referência {m['ref']} diferente das renegociações de todas as taxas ({tot['meta']['ref']})")
+    sv = lambda d: sum(x[1] for x in d["serie"]["sfn"]["todas"]["mes"])
+    if tot and sv(n) > sv(tot) * 1.001: raise AssertionError("total da taxa maior que o de todas as taxas")
 
 
 def chk_risco(n, a):
@@ -198,7 +224,7 @@ def chk_concentracao(n, a):
         raise AssertionError("menos pontos publicados que na versão anterior")
 
 
-CHK = {"cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
+CHK = {"reneg_c": lambda n, a: chk_reneg_tx(n, a, "c"), "reneg_l": lambda n, a: chk_reneg_tx(n, a, "l"), "safra_c": lambda n, a: chk_safra_tx(n, a, "c"), "safra_l": lambda n, a: chk_safra_tx(n, a, "l"), "cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
 
 # ---------------- estabilidade: um dado já publicado não pode mudar muito de uma rodada para outra ----------------
 # Pega pontos que já existiam na versão publicada (meses passados, contagem de filiadas por grupo) e compara com a
@@ -213,7 +239,7 @@ def pontos(nome, d):
     P = {}
     if not d: return P
     # renegociação: a lista é de quem renegociou no período (fluxo), e os recortes vêm da safra, já checada; contagem não se aplica
-    if nome not in ("reneg", "concentracao") and isinstance(d.get("inst"), list) and d["inst"] and "escopos" in d["inst"][0]:
+    if nome not in ("reneg", "reneg_c", "reneg_l", "concentracao") and isinstance(d.get("inst"), list) and d["inst"] and "escopos" in d["inst"][0]:
         for g in GRUPOS:
             P[("filiadas", g)] = sum(1 for i in d["inst"] if g in i.get("escopos", []))
     if nome == "carteira":
@@ -287,7 +313,8 @@ def main():
         os.makedirs(raw, exist_ok=True)
         p_pub, p_tmp = os.path.join(DATA, nome + ".json"), os.path.join(tmp, nome + ".json")
         antes = open(p_tmp, "rb").read() if os.path.exists(p_tmp) else b""
-        cmd = [sys.executable, "-I", os.path.join(AQUI, script), raw, tmp] + ([] if FORCAR else ["--se-mudou"])
+        sc, *xarg = script.split()
+        cmd = [sys.executable, "-I", os.path.join(AQUI, sc), raw, tmp] + xarg + ([] if FORCAR else ["--se-mudou"])
         ti = time.time(); r = None
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=TEMPO.get(nome, 3600))
