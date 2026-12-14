@@ -3660,7 +3660,7 @@ function renderFontes() {
 }
 function blocoStatus(st) {
   const el = $("#stbox"); if (!el || !st || !st.bases) return;
-  const nm = { safra: "Safra (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)" };
+  const nm = { safra: "Safra (SICOR)", safra_c: "Safra · taxa controlada (SICOR)", safra_l: "Safra · taxa livre (SICOR)", reneg_c: "Renegociações · taxa controlada (SICOR)", reneg_l: "Renegociações · taxa livre (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)" };
   const rf = (r) => r == null ? "—" : typeof r === "object" ? Object.entries(r).map(([k, v]) => `${k} ${String(v).length === 7 ? ym(v) : dmy(v)}`).join(" · ") : String(r).length === 7 ? ym(r) : dmy(r);
   const cl = { "atualizado": "up", "sem mudança": "flat", "ok": "flat", "falhou": "down", "reprovado": "down", "alerta": "down" };
   const quando = new Date(st.verificado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
