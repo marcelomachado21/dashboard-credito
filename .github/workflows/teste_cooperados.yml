@@ -7,9 +7,10 @@ permissions:
 jobs:
   sonda:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+      - run: pip install -q -r scripts/requirements.txt
       - run: mkdir -p out && python3 scripts/sonda_cooperados.py > out/log.txt 2>&1 || true
       - if: always()
         env:
