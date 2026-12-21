@@ -319,7 +319,7 @@ async function carregar(nome) {
 }
 
 (() => {
-const ABAS = ["Visão geral do SFN","Crédito rural no SFN","Safra de crédito rural / contratações","Perfil da carteira","Qualidade e risco","Resultados","Carteira rural / estoque","Quadro de indicadores por instituição","Rankings","Mapa de posicionamento","Ficha da instituição","Fontes e metodologia","Consignado","Expectativas de mercado","Crédito rural por território","Renegociação de dívidas rurais","Concentração da carteira","Recuperação e perda"];
+const ABAS = ["Visão geral do SFN","Crédito rural no SFN","Safra de crédito rural / contratações","Perfil da carteira","Qualidade e risco","Resultados","Carteira rural / estoque","Quadro de indicadores por instituição","Rankings","Mapa de posicionamento","Ficha da instituição","Fontes e metodologia","Consignado","Expectativas de mercado","Crédito rural por território","Renegociação de dívidas rurais","Concentração da carteira","Recuperação e perda","Cooperados e clientes"];
 const MES = ["jul","ago","set","out","nov","dez","jan","fev","mar","abr","mai","jun"];
 const MESF = ["julho","agosto","setembro","outubro","novembro","dezembro","janeiro","fevereiro","março","abril","maio","junho"];
 const FIN = [["all","Todas"],["c","Custeio"],["i","Investimento"],["m","Comercialização"],["n","Industrialização"]];
@@ -2118,11 +2118,12 @@ function renderFicha() {
         const op = cI ? cI.tot : s.cart, am = cI ? cI.amp : s.amp, g1 = cI ? cI.cresc : s.cresc, g2 = cI ? cI.cresc_amp : s.cresc_amp;
         return kpiBox("Operações de crédito · líquido", bi2(op, cI ? C.meta.refs.cosif : t), "", `${dt}${g1 == null ? "" : ` · ${arrow(g1)}${sgn(g1)} em 12 meses`}`, cls(g1), `balancete, conta 1600`, linBru(s, "cart", t, op, cI ? C.meta.refs.cosif : t))
           + kpiBox("Carteira ampliada · líquida", bi2(am, cI ? C.meta.refs.cosif : t), "", `${dt}${g2 == null ? "" : ` · ${arrow(g2)}${sgn(g2)} em 12 meses`}`, cls(g2), `balancete, contas 1600 + 1810`, linBru(s, "amp", t, am, cI ? C.meta.refs.cosif : t)); })()}
-      ${(() => { const n = s.cli, g = s.cli_cresc;            // IF.data rel. 10: tomadores com operação ativa (não é o total de associados ou correntistas)
+      ${(() => { const t = cliRef(), s = i.s[t] || {}, n = s.cli, g = s.cli_cresc;            // IF.data rel. 10: tomadores com operação ativa (não é o total de associados ou correntistas)
         if (!n) return kpiBox("Clientes com crédito ativo", "—", "", "sem atualização: a instituição não aparece no relatório 10 do IF.data nesta data", "flat", `${ym(t)} · IF.data, rel. 10`);
         const pc = s.cart_ifd ? fxv(s.cart_ifd * 1e6 / n, t, "saldo") : null;       // carteira do IF.data (rel. 16) por cliente, em R$ mil
         return kpiBox("Clientes com crédito ativo", cntFmt(n), "", `${g == null ? "" : `${arrow(g)}${sgn(g)} em 12 meses`}`, cls(g), `${ym(t)} · IF.data, rel. 10`,
           `<table class="mini"><tbody><tr><td>Operações ativas</td><td class="num">${cntFmt(s.ops)}</td></tr><tr><td>Operações por cliente</td><td class="num">${s.ops ? nf(s.ops / n, 1) : "—"}</td></tr><tr><td>Carteira por cliente</td><td class="num">${pc == null ? "—" : `${MOE()} ${nf(pc, 1)} ${UN.mil()}`}</td></tr></tbody></table>`); })()}
+      ${clKpiFicha(i)}
       ${kv("Inadimplência > 90 dias", "inad")}
       ${kv("Ativos problemáticos (estágio 3)", "ap")}
       ${kv("Provisão sobre a carteira", "prov")}
@@ -2191,7 +2192,7 @@ function renderFicha() {
       <section class="block"><header><div class="eyebrow">Fontes e método</div><h3>Como ler a ficha</h3></header><div class="methods">
         <p>A ficha junta as bases das outras abas: IF.data (trimestral, até ${ym(P.meta.ref)}), balancetes Cosif (mensal, até ${ym(Q.meta.ref)}) e SICOR (até ${dmy(D.meta.ref)}). Os métodos de cada indicador estão nas abas Qualidade e risco, Resultados, Mapa de posicionamento e Safra.</p>
         <p><b>Dois ROEs.</b> No topo e na tabela de posição, o ROE do IF.data: lucro do último período (semestre em junho e dezembro, trimestre em março e setembro) anualizado, sobre o PL do fim do período. Na seção de resultados, o ROE dos balancetes: lucro dos últimos 12 meses sobre o PL médio. Os dois diferem quando os semestres têm resultados diferentes.</p>
-        <p><b>Clientes com crédito ativo.</b> Quantidade de clientes com operações de crédito ativas, do relatório 10 do IF.data (trimestral). Conta quem tem crédito, não o quadro de associados nem os correntistas. Carteira por cliente: carteira bruta do IF.data (relatório 16) dividida por esses clientes, na mesma data.</p>
+        <p><b>Clientes com crédito ativo.</b> Quantidade de clientes com operações de crédito ativas, do relatório 10 do IF.data (trimestral). Conta quem tem crédito. Em set/26 a contagem do IF.data caiu cerca de 14% de uma vez em cooperativas e bancos, sem queda nas operações; por isso o quadro fica com jun/26. O total de cooperados (Documento 5300, mensal) ou de clientes do banco (ranking de reclamações, trimestral) aparece no quadro ao lado; os conceitos estão na aba <a href="#clientes">Cooperados e clientes</a>. Carteira por cliente: carteira bruta do IF.data (relatório 16) dividida por esses clientes, na mesma data.</p>
         <p>Percentil: posição no grupo escolhido, ajustada pela direção do indicador (100 = melhor). Cooperativas incorporadas entram na incorporadora em todo o histórico. Bancos aparecem por conglomerado prudencial.</p>
         <p>Link direto desta ficha: <code>#ficha-${esc(i.id)}</code> no endereço do painel.</p></div></section>`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a ficha: ${esc(err.message)}</p>`; console.error(err); }
@@ -2375,9 +2376,9 @@ function carregaTerr() { if (carregandoT) return; carregandoT = true; carregar("
 let C = null, Cerr = "", carregandoC = false;
 function carregaCart() { if (carregandoC) return; carregandoC = true; carregar("carteira").then(d => { C = d; render(); }).catch(e => { Cerr = e.message; render(); }); }
 function precisa(lista) {          // garante que as bases estejam carregadas; devolve true quando todas estão prontas
-  const st = { safra: () => D, risco: () => R, posicao: () => P, resultados: () => Q, carteira: () => C, focus: () => F, territorio: () => T, reneg: () => RN, concentracao: () => CO };
-  const er = { risco: () => Rerr, posicao: () => Perr, resultados: () => Qerr, carteira: () => Cerr, focus: () => Ferr, territorio: () => Terr, reneg: () => RNerr, concentracao: () => COerr };
-  const go = { risco: carregaRisco, posicao: carregaPos, resultados: carregaRes, carteira: carregaCart, focus: carregaFocus, territorio: carregaTerr, reneg: carregaRN, concentracao: carregaCO };
+  const st = { safra: () => D, risco: () => R, posicao: () => P, resultados: () => Q, carteira: () => C, focus: () => F, territorio: () => T, reneg: () => RN, concentracao: () => CO, clientes: () => CL };
+  const er = { risco: () => Rerr, posicao: () => Perr, resultados: () => Qerr, carteira: () => Cerr, focus: () => Ferr, territorio: () => Terr, reneg: () => RNerr, concentracao: () => COerr, clientes: () => CLerr };
+  const go = { risco: carregaRisco, posicao: carregaPos, resultados: carregaRes, carteira: carregaCart, focus: carregaFocus, territorio: carregaTerr, reneg: carregaRN, concentracao: carregaCO, clientes: carregaCL };
   let ok = true;
   lista.forEach(k => { if (!st[k]()) { ok = false; if (go[k] && !(er[k] && er[k]())) go[k](); } });
   return ok;
@@ -2870,15 +2871,15 @@ function renderVisao() {
         `Modalidades com carteira acima de R$ 0,5 bi. ${linkR("scr")}`)}
       ${blocosPorte(gN, segN)}
       ${secao("visao-sistemas", `IF.data ${ym(P.meta.ref)} · Cosif ${ym(Q.meta.ref)} · SICOR até ${dmy(D.meta.ref)}`, "Segmentos e sistemas lado a lado", "")}
-      ${blocoCooperados()}
+      <div class="grid2">${blocoCooperados()}${clVisao()}</div>
       ${block("Indicadores agregados", "Soma das instituições de cada grupo", tabela, "ROE e eficiência em 12 meses, dos balancetes. Inadimplência, ativos problemáticos, cobertura e Basileia do IF.data. Centrais de MG e demais recortes nas abas seguintes.")}
       <section class="block"><header><div class="eyebrow">Abas</div><h3>Onde aprofundar</h3></header><div class="tabcards">${tabs.map(([l, n, d]) => `<a href="${l}" class="tabcard"><b>${n}</b><span>${d}</span></a>`).join("")}</div></section>`;
   } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
 
 /* ---------- Cooperados do SNCC: Panorama do Sistema Nacional de Crédito Cooperativo (Banco Central, anual) ----------
-   Fonte: Documento 5300, contagem de CPF/CNPJ distintos (quem é associado a duas cooperativas conta uma vez). Só existe o total
-   do SNCC: o BC não publica o número de cooperados por cooperativa. Atualização manual quando sai o Panorama do ano seguinte. */
+   Fonte: Documento 5300, contagem de CPF/CNPJ distintos (quem é associado a duas cooperativas conta uma vez). O número por
+   cooperativa, mensal e sem tirar a repetição, vem do clientes.json (aba Cooperados e clientes). Atualização manual quando sai o Panorama do ano seguinte. */
 const SNCC_COOP = { ref: "2025-12", pub: "2026", url: "https://www.bcb.gov.br/content/estabilidadefinanceira/coopcredpanorama/panorama_cooperativas_sncc_anobase_dez_2025_FINAL_comnota.pdf",
   serie: [{ a: 2021, pf: 11.6, pj: 2.0, t: 13.6 }, { a: 2022, pf: 13.2, pj: 2.4, t: 15.6 }, { a: 2023, pf: 14.7, pj: 2.7, t: 17.3 }, { a: 2024, pf: 16.2, pj: 3.0, t: 19.2 }, { a: 2025, pf: 17.8, pj: 3.4, t: 21.2 }],
   cresc: { t: 10.4, pf: 10.0, pj: 12.7, t4: 55.9 } };       // % do Panorama (calculados pelo BC sobre os números sem arredondar)
@@ -2896,7 +2897,7 @@ function blocoCooperados() {
       <div><span class="eyebrow">${t("Pessoas físicas")}</span><span class="big">${nf(u.pf, 1)} ${EN() ? "million" : "milhões"}</span><span class="up">${sgn(S.cresc.pf, 1)}</span></div>
       <div><span class="eyebrow">${t("Pessoas jurídicas")}</span><span class="big">${nf(u.pj, 1)} ${EN() ? "million" : "milhões"}</span><span class="up">${sgn(S.cresc.pj, 1)}</span></div></div>`;
   return block("Cooperados do SNCC", `${t("milhões de associados")} · ${t("dezembro de cada ano")} · ${t("Panorama do SNCC")} ${S.pub}`, kp + svg,
-    `Quantidade de CPF e CNPJ distintos associados a cooperativas de crédito (quem é associado a duas cooperativas conta uma vez), do Documento 5300. Em quatro anos, ${sgn(S.cresc.t4, 1)}. O Banco Central publica só o total do sistema, uma vez por ano; por cooperativa, a Ficha mostra os clientes com crédito ativo (IF.data). <a href="${esc(S.url)}" target="_blank" rel="noopener">Panorama do Sistema Nacional de Crédito Cooperativo, Banco Central</a>.`);
+    `Quantidade de CPF e CNPJ distintos associados a cooperativas de crédito (quem é associado a duas cooperativas conta uma vez), do Documento 5300. Em quatro anos, ${sgn(S.cresc.t4, 1)}. O total sem repetição sai uma vez por ano. <a href="${esc(S.url)}" target="_blank" rel="noopener">Panorama do Sistema Nacional de Crédito Cooperativo, Banco Central</a>.`);
 }
 
 /* ---------- CPR no financiamento do agro: boletins do Mapa (registradoras B3, CERC e CRDC) e Panorama do SNCC ----------
@@ -3640,6 +3641,8 @@ function renderFontes() {
     ["Boletim de Finanças Privadas do Agro (Mapa)", "Crédito rural no SFN (CPR)", "Estoque e registros de CPR (física e financeira), das registradoras B3, CERC e CRDC; sem dado por instituição", "Mensal", "~2 semanas", ym(CPR_AGRO.ult.d), CPR_AGRO.url],
     ["Boletim de Desempenho do Crédito Rural (Mapa)", "Crédito rural no SFN (CPR)", "Participação da CPR no crédito à agricultura empresarial (sem Pronaf)", "Mensal", "~1 mês", "set/26", CPR_AGRO.emp.url],
     ["Panorama do SNCC", "Visão geral do SFN (cooperados)", "Cooperados do sistema cooperativo: total, pessoas físicas e jurídicas (CPF/CNPJ distintos, Documento 5300); só o total do SNCC", "Anual", "~6 meses", ym(SNCC_COOP.ref), SNCC_COOP.url],
+    ["Cooperados por Cooperativa (Documento 5300)", "Cooperados e clientes; Ficha; Visão geral do SFN", "Cooperados por cooperativa: total, pessoas físicas, jurídicas e sexo; desde jan/2016", "Mensal", "~1 mês", CL ? ym(CL.meta.ref) : "carregue a aba", "https://www.bcb.gov.br/estabilidadefinanceira/cooperados_cooperativa"],
+    ["Ranking de reclamações", "Cooperados e clientes; Ficha", "Clientes por conglomerado: total (CCS e SCR), relacionamento ativo (CCS) e operação de crédito (SCR)", "Trimestral", "~2 meses", CL ? ym(CL.meta.ref_tri) : "carregue a aba", "https://www.bcb.gov.br/meubc/rankingreclamacoes"],
     ["Relação de instituições em funcionamento", "Todas", "Cadastro de cooperativas e bancos, filiação a centrais", "Diária", "—", "consulta a cada rodada", "https://www.bcb.gov.br/estabilidadefinanceira/relacao_instituicoes_funcionamento"],
     ["Lista de cooperativas do Sicoob", "Nomes e números", "Número, nome e CNPJ das cooperativas e centrais do Sicoob", "Eventual", "—", "out/26", "https://www.sicoob.com.br/documents/128035770/192856421/Lista_dos_DPO-Cooperativa-Central-CCS.pdf"],
     ["Central de Demonstrações Financeiras do SFN", "Concentração da carteira; Recuperação e perda", "Notas explicativas: tabela de maiores devedores (maior, 10, 20, 50 e 100) e baixas para prejuízo (movimentação da provisão ou da carteira) por instituição; Sicoob e Sicredi pelas demonstrações combinadas, nos sites dos sistemas", "Semestral (junho e dezembro)", "60 a 90 dias", CO?.meta?.ref ? ym(CO.meta.ref) : "carregue a aba", "https://www.bcb.gov.br/estabilidadefinanceira/cdsfn"],
@@ -3651,7 +3654,7 @@ function renderFontes() {
     ["Cooperativas solteiras", "Singulares sem central de filiação no cadastro do BC."],
     ["Filtro Estado → Recorte → Central", "Estado: Brasil (todos) ou uma UF. Com uma UF, os recortes de cooperativas passam a ser os da UF da sede (ex.: Sicoob SP = singulares Sicoob com sede em SP). Central: cada central de filiação do cadastro do BC, com todas as suas filiadas, de qualquer estado; a lista mostra as centrais do sistema com filiadas no estado escolhido. Na Safra, o local da operação é outra coisa: a UF do empreendimento, de qualquer instituição."],
     ["5 maiores bancos", "Itaú, BB, Bradesco, Caixa e Santander, por conglomerado prudencial."], ["Bancos digitais", "Lista fixa: Nubank, Inter, C6, PagBank, Mercado Pago e BTG, quando presentes na base."]];
-  const RG = [["Organização das abas", "Dois grupos. Grandes números do SFN (Visão geral e Crédito rural no SFN): séries que só existem para o sistema inteiro ou por segmento (SGS e SCR.data), sem filtro de instituição. Sistemas, centrais e instituições (da Safra à Ficha): o recorte escolhido no filtro, com o SFN como referência. O campo Instituição é opcional e vale para todas essas abas: vazio, a análise é do recorte; com uma instituição, a aba mostra os números dela no topo, a destaca nos gráficos e tabelas e a compara com o recorte. Links para a ficha só navegam e não mudam o filtro."], ["Nunca estimar", "Número que deveria vir de uma fonte e não foi encontrado aparece como “—” ou “sem dado”, com o motivo."],
+  const RG = [["Organização das abas", "Dois grupos no menu. Visão geral (Visão geral do SFN, Crédito rural no SFN e as demais do grupo): séries que só existem para o sistema inteiro ou por segmento (SGS e SCR.data), sem filtro de instituição. Avaliação por instituição (do Perfil da carteira à Ficha): o recorte escolhido no filtro, com o SFN como referência. O campo Instituição é opcional e vale para todas essas abas: vazio, a análise é do recorte; com uma instituição, a aba mostra os números dela no topo, a destaca nos gráficos e tabelas e a compara com o recorte. Links para a ficha só navegam e não mudam o filtro."], ["Nunca estimar", "Número que deveria vir de uma fonte e não foi encontrado aparece como “—” ou “sem dado”, com o motivo."],
     ["Data e fonte", "Todo número leva a data de referência e a fonte, com link. Dado novo nos últimos 7 dias recebe o selo “novo”."],
     ["Nomes", "Cooperativas Sicoob aparecem com o número do sistema (ex.: 3047 Credicope), pela lista oficial do Sicoob cruzada com o BC. Demais, pelo nome da razão social. Razão social completa aparece como detalhe."],
     ["Incorporações", "Operações e saldos de instituição incorporada entram na incorporadora em todo o histórico, para comparar bases iguais. Fonte: quadro de alterações societárias do BC; para casos recentes, atos das próprias cooperativas."],
@@ -3671,6 +3674,7 @@ function renderFontes() {
     ${block("Arquivos do projeto", "Scripts e tabelas que geram os dados", `<div class="tbl-wrap"><table><tbody>
       <tr><td><code>atualiza_sicor.py</code></td><td>Safra (SICOR) → data/safra.json</td></tr><tr><td><code>atualiza_risco.py</code></td><td>SCR.data e IF.data → data/risco.json</td></tr>
       <tr><td><code>atualiza_posicao.py</code></td><td>IF.data e Cosif por trimestre → data/posicao.json</td></tr><tr><td><code>atualiza_historico.py</code></td><td>IF.data por semestre desde dez/20 (evolução anual da Ficha) → data/historico.json</td></tr><tr><td><code>atualiza_resultados.py</code></td><td>Balancetes, resultado em 12 meses → data/resultados.json</td></tr>
+      <tr><td><code>atualiza_clientes.py</code></td><td>Documento 5300 e ranking de reclamações → data/clientes.json</td></tr>
       <tr><td><code>atualiza_carteira.py</code></td><td>SGS e Cosif (composição e rural) → data/carteira.json</td></tr><tr><td><code>de_para_cooperativas.csv</code></td><td>CNPJ, número, nome curto, sistema e central (${esc(D.meta.depara ? "em uso" : "—")})</td></tr>
       <tr><td><code>incorporacoes.csv</code></td><td>Incorporada, incorporadora, mês e fonte (${D.meta.incorporacoes_aplicadas} aplicadas na base do SICOR)</td></tr></tbody></table></div>`, `Arquivos no <a href="https://github.com/marcelomachado21/dashboard-credito" target="_blank" rel="noopener">repositório do painel no GitHub</a>, pasta scripts. O histórico de cada versão dos dados fica nos commits.`)}
     <div id="stbox"></div>`;
@@ -3678,7 +3682,7 @@ function renderFontes() {
 }
 function blocoStatus(st) {
   const el = $("#stbox"); if (!el || !st || !st.bases) return;
-  const nm = { safra: "Safra (SICOR)", safra_c: "Safra · taxa controlada (SICOR)", safra_l: "Safra · taxa livre (SICOR)", reneg_c: "Renegociações · taxa controlada (SICOR)", reneg_l: "Renegociações · taxa livre (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)" };
+  const nm = { safra: "Safra (SICOR)", safra_c: "Safra · taxa controlada (SICOR)", safra_l: "Safra · taxa livre (SICOR)", reneg_c: "Renegociações · taxa controlada (SICOR)", reneg_l: "Renegociações · taxa livre (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)", cambio: "Câmbio (PTAX)" };
   const rf = (r) => r == null ? "—" : typeof r === "object" ? Object.entries(r).map(([k, v]) => `${k} ${String(v).length === 7 ? ym(v) : dmy(v)}`).join(" · ") : String(r).length === 7 ? ym(r) : dmy(r);
   const cl = { "atualizado": "up", "sem mudança": "flat", "ok": "flat", "falhou": "down", "reprovado": "down", "alerta": "down" };
   const quando = new Date(st.verificado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -3686,6 +3690,215 @@ function blocoStatus(st) {
     `<div class="tbl-wrap"><table><thead><tr><th>Arquivo</th><th>Situação</th><th>Referência publicada</th><th>Observação</th></tr></thead><tbody>${Object.entries(st.bases).map(([k, b]) =>
       `<tr><td>${esc(nm[k] || k)}</td><td><span class="${cl[b.situacao] || "flat"}">${esc(b.situacao)}</span></td><td>${esc(rf(b.ref))}</td><td><small>${esc(b.motivo || "")}</small></td></tr>`).join("")}</tbody></table></div>`,
     `"Falhou" ou "reprovado": a base seguiu com o último dado válido. Uma base é reprovada quando falha nas conferências com o SGS e nas faixas esperadas, ou quando mudaria um dado já publicado (meses passados com revisão acima de 10%, ou grupo com mais de 15% de instituições a mais ou a menos). No cadastro de cooperativas, filiação que some só é aceita depois de duas rodadas seguidas. Registro completo na aba Actions do repositório.`);
+}
+/* ===================== Aba Cooperados e clientes =====================
+   clientes.json: cooperados por cooperativa (Documento 5300, mensal) e clientes por conglomerado (ranking de reclamações, trimestral).
+   Os dois conceitos ficam sempre separados e com nome próprio: cooperado = quem tem capital na cooperativa; cliente de banco = quem
+   tem relacionamento ativo (CCS) ou operação de crédito (SCR). Percentual com crédito: nas cooperativas, clientes com crédito ativo do
+   IF.data (relatório 10) sobre cooperados, no mesmo mês; nos bancos, clientes do SCR sobre o total do ranking. */
+let CL = null, CLerr = "", carregandoCL = false;
+function carregaCL() { if (carregandoCL) return; carregandoCL = true; carregar("clientes").then(d => { CL = d; render(); }).catch(e => { CLerr = e.message; render(); }); }
+const cls_ = { esc: "coop", ord: "t", all: false, busca: "" };
+const clSalva = () => { try { localStorage.setItem("clientes-filtros", JSON.stringify({ esc: cls_.esc, ord: cls_.ord })); } catch (e) {} };
+const CL_BANCOS = ["bancos", "top5", "digitais", "top5d", "bb", "bradesco", "itau", "caixa", "santander"];
+const clCorB = { caixa: "#005CA9", bradesco: "#CC092F", itau: "#EC7000", bb: "#465EFF", santander: "#EC0000", nubank: "#820AD1", inter: "#FF7A00", c6: "#2B2F33", pagbank: "#1BB99A", mercadopago: "#00A6E0", btg: "#0B2A5B", bancosicoob: "#003641", bancosicredi: "#3FA110" };
+const clNomeB = (b) => b.id ? b.curto : b.curto.toLowerCase().replace(/(^|[\s.(-])([a-zà-ú0-9])/g, (_, a, c) => a + c.toUpperCase()).replace(/\b(Ip|Scfi|Cfi|Cc|Bm|Brb|Bmg|Xp|Csf|Dm|Ng|Sa)\b/g, x => x.toUpperCase()).replace(/\b(Do|Da|De|Dos|E)\b/g, x => x.toLowerCase());
+const clMi = (v) => v == null ? "—" : Math.abs(v) >= 1e6 ? `${nf(v / 1e6, 1)} ${UN.mi()}` : Math.abs(v) >= 1e4 ? `${nf(v / 1e3, 1)} ${UN.mil()}` : nf(v, 0);
+const clTri = (q) => `${q[5]}T${q.slice(2, 4)}`;                       // 2026T3 -> 3T26
+const clDataTri = (q) => `${q.slice(0, 4)}-${String(+q[5] * 3 - 1).padStart(2, "0")}`;      // posição do fim do 2º mês do trimestre
+const clLk = (k) => k === "coop" ? `<a href="${esc(CL.meta.url_coop)}" target="_blank" rel="noopener">Cooperados por Cooperativa (Documento 5300), Banco Central</a>` : `<a href="${esc(CL.meta.url_rank)}" target="_blank" rel="noopener">Ranking de reclamações, Banco Central</a>`;
+// último trimestre com os dois lados (cooperados e clientes com crédito do IF.data)
+/* Quebra no IF.data: em set/26 a contagem de clientes do relatório 10 caiu cerca de 14% de uma vez (mediana das cooperativas e dos bancos),
+   com as operações ativas estáveis e os clientes do SCR no ranking sem queda. Até o Banco Central revisar ou explicar, os clientes de set/26 em
+   diante não são usados: o painel fica com jun/26. Para voltar a usar, apagar a data abaixo. */
+const CLI_QUEBRA = "2026-09";
+const cliOk = (q) => !CLI_QUEBRA || q < CLI_QUEBRA;
+const cliRef = () => P.meta.trimestres.filter(cliOk).pop();
+const clQ = () => P.meta.trimestres.filter(q => cliOk(q) && CL.datas.includes(q)).pop();
+// percentual com crédito de um conjunto de cooperativas: só as que têm os dois dados na data
+function clPen(ids, q) {
+  const j = CL.datas.indexOf(q); let c = 0, t_ = 0, n = 0;
+  if (j < 0) return null;
+  ids.forEach(id => { const o = CL.inst[id], p = clP(id); const a = o?.t[j], b = p?.s?.[q]?.cli; if (a && b) { t_ += a; c += b; n++; } });
+  return n ? { v: c / t_ * 100, c, t: t_, n } : null;
+}
+let clPm = null;
+const clP = (id) => { if (!clPm || clPm.d !== P) clPm = { d: P, m: new Map(P.inst.map(i => [i.id, i])) }; return clPm.m.get(id); };
+// soma e crescimento em 12 meses, este só com as cooperativas presentes nos dois meses (base igual)
+function clSoma(ids) {
+  const u = CL.datas.length - 1, z = { t: 0, pf: 0, f: 0, n: 0, a: 0, b: 0, apf: 0, bpf: 0 };
+  ids.forEach(id => { const o = CL.inst[id]; if (!o || !o.t[u]) return; z.t += o.t[u]; z.pf += o.pf[u]; z.f += o.f || 0; z.n++;
+    if (o.a[0]) { z.a += o.a[0]; z.b += o.t[u]; z.apf += o.a[1]; z.bpf += o.pf[u]; } });
+  z.pj = z.t - z.pf; z.g = z.a ? (z.b / z.a - 1) * 100 : null; z.gpf = z.apf ? (z.bpf / z.apf - 1) * 100 : null;
+  z.gpj = z.a - z.apf > 0 ? ((z.b - z.bpf) / (z.a - z.apf) - 1) * 100 : null;
+  return z;
+}
+// SNCC inteiro: variação sobre a soma publicada (todas as cooperativas), a mesma da Visão geral
+function clSNCC() { const T = CL.tot, u = T.d.length - 1, y = T.d.indexOf(backM(T.d[u], 12)), g = (f) => (f(u) / f(y) - 1) * 100;
+  return { n: T.n[u], t: T.t[u], pj: T.t[u] - T.pf[u], g: g(j => T.t[j]), gpf: g(j => T.pf[j]), gpj: g(j => T.t[j] - T.pf[j]) }; }
+const clIds = (e) => P.inst.filter(i => i.tipo === "coop" && CL.inst[i.id] && i.escopos.includes(e)).map(i => i.id);
+const clBs = (e) => CL.bancos.filter(b => e === "top5d" ? b.esc.includes("top5") || b.esc.includes("digitais") : b.esc.includes(e));
+const clBv = (b, q = CL.meta.tri) => b.s[q] || [null, null, null];
+const clBant = () => `${+CL.meta.tri.slice(0, 4) - 1}${CL.meta.tri.slice(4)}`;
+const clBg = (b) => { const a = clBv(b)[0], c = clBv(b, clBant())[0]; return a && c ? (a / c - 1) * 100 : null; };
+const clBp = (b, q) => { const v = clBv(b, q); return v[0] && v[2] != null ? v[2] / v[0] * 100 : null; };
+const clRecortes = () => ["coop", ...P.escopos.filter(e => e.grupo === "sistema" || e.grupo === "central" || (ufDe(e.id) && !ehCentral(e.id))).map(e => e.id), ...CL_BANCOS];
+function clLista() {
+  return P.inst.filter(i => i.tipo === "coop" && CL.inst[i.id]).map(i => ({ id: i.id, curto: i.curto, nome: i.nome, uf: i.uf, numero: i.numero }))
+    .concat(CL.bancos.filter(b => b.id).map(b => ({ id: b.id, curto: b.curto, nome: "Conglomerado" })));
+}
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-clord],#clmore"); if (!b) return;
+  if (b.id === "clmore") cls_.all = !cls_.all; else cls_.ord = b.dataset.clord; clSalva(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+document.addEventListener("input", (ev) => { if (ev.target.id === "clbusca") { cls_.busca = ev.target.value; clRank(); } });
+let clRankF = null; const clRank = () => clRankF && clRankF();
+function clTabela(o) {      // ranking com busca, ordem e linha da instituição escolhida; o: { titulo, sub, cols, linhas, meta }
+  clRankF = () => {
+    const el = $("#clrank"); if (!el) return;
+    const q = cls_.busca.trim().toLowerCase(), key = o.cols.some(c => c[0] === cls_.ord) ? cls_.ord : "t", ativo = document.activeElement?.id === "clbusca";
+    const L = o.linhas.filter(x => !q || (x.curto + " " + (x.nome || "") + " " + (x.id || "")).toLowerCase().includes(q)).sort((a, b) => (b[key] ?? -1e15) - (a[key] ?? -1e15));
+    const sh = cls_.all || q ? L : L.slice(0, 25), cel = ([k, , f, s]) => (x) => `<td class="num${s ? " " + cls(x[k]) : ""}">${f(x[k], x)}</td>`;
+    el.innerHTML = `<header><div class="eyebrow">${o.sub(L.length)}</div><h3>${o.titulo}</h3></header>
+      <div class="rank-tools"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${o.cols.map(([k, n]) => `<button type="button" data-clord="${k}" aria-pressed="${key === k}">${n}</button>`).join("")}</div></div>
+      <input id="clbusca" type="search" placeholder="Buscar por nome, número ou CNPJ" value="${esc(cls_.busca)}" aria-label="Buscar instituição"></div>
+      <div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>Instituição</th>${o.cols.map(([, n]) => `<th class="num">${n}</th>`).join("")}</tr></thead><tbody>
+      ${pinaLinha(L, sh, x => x.id && x.id === INSTG, (x, k, c) => `<tr${c ? ` class="${c}"` : ""}><td class="num">${k + 1}</td><td><div class="inst-name"><span class="dot" style="background:${x.c}"></span><span>${x.id && clP(x.id) ? linkFicha(x.id, esc(x.curto)) : esc(x.curto)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></div></td>${o.cols.map(c2 => cel(c2)(x)).join("")}</tr>`) || `<tr><td colspan="${o.cols.length + 2}" class="empty">Nenhuma instituição encontrada.</td></tr>`}</tbody></table></div>
+      ${L.length > 25 && !q ? `<button class="linkbtn" id="clmore" type="button">${cls_.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${L.length}`}</button>` : ""}<div class="meta">${o.meta}</div>`;
+    if (ativo) { const b = $("#clbusca"); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
+  };
+  return `<section class="block" id="clrank"></section>`;
+}
+function clLado(selId) {        // cooperados dos sistemas e clientes dos bancos no mesmo gráfico, com o conceito no rótulo
+  const it = SIS.map(([k, n, c]) => ({ name: `${n} · cooperados`, v: clSoma(clIds(k)).t / 1e6, c: cor(c) })).filter(x => x.v >= 1)
+    .concat([{ name: "Cooperativas · cooperados", v: CL.tot.t[CL.tot.t.length - 1] / 1e6, c: css("--grafite"), sel: true }], clBs("top5d").map(b => ({ name: `${b.curto} · clientes`, v: (clBv(b)[0] || 0) / 1e6, c: cor(clCorB[b.k]), sel: b.id === selId })))
+    .sort((a, b) => b.v - a.v).map(x => ({ ...x, lbl: `${nf(x.v, 1)} ${UN.mi()}` }));
+  const mesma = CL.meta.ref === CL.meta.ref_tri;
+  return block("Cooperativas e bancos lado a lado", `Milhões de pessoas e empresas · cooperados em ${ym(CL.meta.ref)}, clientes em ${ym(CL.meta.ref_tri)}`, hbars(it, { L: 190, rowH: 24, fmt: v => nf(v, 0), label: "Cooperados e clientes" }),
+    `Serve para ver a ordem de grandeza, não para medir participação: cooperado é quem tem capital na cooperativa; cliente de banco é quem tem conta ou outro relacionamento ativo, ou operação de crédito. A mesma pessoa pode estar em várias instituições, por isso os números não se somam. Sistemas com 1 milhão de cooperados ou mais. ${clLk("coop")} · ${clLk("rank")}`);
+}
+function clNotas() {
+  const T = CL.tot, u = T.d.length - 1;
+  return `<section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
+    <p><b>Cooperado.</b> Pessoa ou empresa com capital integralizado ou a integralizar na cooperativa. Vem do Documento 5300, que cada singular envia ao Banco Central todo mês. A soma conta mais de uma vez quem é associado a mais de uma cooperativa: em dez/25, a soma dava ${nf(T.t[T.d.indexOf("2025-12")] / 1e6, 1)} milhões, contra 21,2 milhões de CPF e CNPJ distintos no Panorama do SNCC.</p>
+    <p><b>Envio.</b> Em ${ym(CL.meta.ref)}, o Banco Central processou ${nf(T.proc[u], 0)} de ${nf(T.esp[u], 0)} documentos esperados. Cooperativa sem envio aparece como “sem envio” e fica fora da soma do mês; o painel não estima o valor.</p>
+    <p><b>Variação em 12 meses.</b> No SNCC inteiro, sobre a soma publicada. Nos recortes e nas cooperativas, só com quem está presente nos dois meses, para não confundir crescimento com falta de envio. Incorporadas somam na incorporadora em todo o histórico. Nos recortes, a série usa as cooperativas de hoje; a do SNCC usa todas as que enviaram em cada mês.</p>
+    <p><b>Percentual com crédito nas cooperativas.</b> Clientes com crédito ativo (IF.data, relatório 10) divididos pelos cooperados do mesmo mês, só com as cooperativas que têm os dois dados. É uma aproximação: as bases são diferentes, e em poucas cooperativas os tomadores passam dos cooperados. Essas ficam sem percentual na tabela e no gráfico de posição, mas entram nas somas.</p>
+    <p><b>Quebra em set/26.</b> A contagem de clientes do IF.data caiu cerca de 14% entre jun/26 e set/26 em cooperativas e bancos, com as operações ativas estáveis e sem queda no SCR do ranking. O painel trata como mudança na fonte e usa os clientes só até jun/26.</p>
+    <p><b>Cliente de banco.</b> CPF e CNPJ distintos do conglomerado no CCS (relacionamento ativo) ou no SCR (operação de crédito), do arquivo do ranking de reclamações. Posição do fim do segundo mês de cada trimestre. Percentual com crédito: clientes do SCR sobre o total. Inclui bancos, financeiras e instituições de pagamento com 100 mil clientes ou mais.</p>
+    <p><b>Os dois percentuais não se comparam direto.</b> O denominador das cooperativas é quem tem capital; o dos bancos, quem tem conta ou crédito.</p>
+    ${CL.meta.sem_scr.length ? `<p><b>Dado incompleto na origem.</b> ${esc(CL.meta.sem_scr.map(x => { const k = x.lastIndexOf(" "); return `${x.slice(0, k)} em ${clTri(x.slice(k + 1))}`; }).join(" e "))}: o arquivo do Banco Central veio sem os clientes do SCR. O trimestre fica sem total no painel.</p>` : ""}</div></section>`;
+}
+function renderClientes() {
+  if (!precisa(["posicao", "clientes"])) { esperando(Perr || CLerr ? "Os dados de cooperados e clientes não carregaram. Recarregue a página." : "Carregando cooperados e clientes…"); return; }
+  cid = 0;
+  $("#filters").innerHTML = `<div class="frow">${seletorRecorte(clRecortes(), cls_.esc, (id) => { cls_.esc = id; cls_.all = false; clSalva(); })}${seletorInst(clLista())}</div>`;
+  $("#stamp").textContent = `Documento 5300 ${ym(CL.meta.ref)} · ranking ${clTri(CL.meta.tri)}`;
+  try {
+    const pi = INSTG ? clP(INSTG) : null, bI = INSTG ? CL.bancos.find(b => b.id === INSTG) : null, cI = pi && pi.tipo === "coop" && CL.inst[pi.id] ? pi : null;
+    const banco = bI ? true : cI ? false : CL_BANCOS.includes(cls_.esc);
+    const falta = INSTG && !bI && !cI ? faixaInst({ i: null, falta: "sem dado de cooperados ou de clientes nas bases desta aba", contra: rNome(cls_.esc) }) : "";
+    $("#view").innerHTML = (banco ? clBancos(bI, falta) : clCoop(cI, falta)) + clNotas();
+    clRank();
+  } catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
+}
+function clCoop(cI, falta) {
+  const e = CL_BANCOS.includes(cls_.esc) ? "coop" : cls_.esc, idsR = clIds(e), ids = cI ? [cI.id] : idsR, nR = rNome(e), nm = cI ? cI.curto : nR, u = CL.datas.length - 1, T = CL.tot;
+  const tudo = !cI && e === "coop", z = clSoma(ids), zR = clSoma(idsR), q = clQ(), qa = backM(q, 12), pen = clPen(ids, q), pa = clPen(ids, qa), penC = clPen(clIds("coop"), q), c = cI ? instCor2(cI) : cor(rCor(e));
+  if (tudo) Object.assign(z, clSNCC());
+  const t0 = tudo ? T.t[T.t.length - 1] : z.t, pf0 = tudo ? T.pf[T.pf.length - 1] : z.pf, n0 = tudo ? T.n[T.n.length - 1] : z.n, falt = ids.filter(id => !CL.inst[id].t[u]);
+  const semE = cI && !z.t, jU = cI ? CL.inst[cI.id].t.reduce((a, v, j) => v ? j : a, -1) : u, src = `${ym(CL.meta.ref)} · Documento 5300`;
+  const dp = pen && pa ? pen.v - pa.v : null, sh = t0 / T.t[T.t.length - 1] * 100, mil = cI || t0 < 1e6, un = mil ? 1e3 : 1e6;
+  const kp = `<div class="kpis">
+    ${semE ? kpiBox("Cooperados", clMi(CL.inst[cI.id].t[jU]), "", `sem envio em ${ym(CL.meta.ref)}`, "flat", `${ym(CL.datas[jU])} · Documento 5300`)
+      : kpiBox("Cooperados", clMi(t0), "", z.g == null ? "sem base de 12 meses" : `${arrow(z.g)}${sgn(z.g)} em 12 meses`, cls(z.g), src)}
+    ${semE ? "" : kpiBox("Pessoas físicas", clMi(pf0), "", z.gpf == null ? "" : `${arrow(z.gpf)}${sgn(z.gpf)} em 12 meses`, cls(z.gpf), src)}
+    ${semE ? "" : kpiBox("Pessoas jurídicas", clMi(t0 - pf0), "", z.gpj == null ? "" : `${arrow(z.gpj)}${sgn(z.gpj)} em 12 meses`, cls(z.gpj), `${nf((t0 - pf0) / t0 * 100, 1)}% dos cooperados · ${src}`)}
+    ${kpiBox("Cooperados com crédito", pen ? nf(pen.v, 1) : "—", pen ? "%" : "", dp == null ? "" : `${arrow(dp)}${sgn(dp, 1, " p.p.")} em 12 meses`, cls(dp), `${tudo || !penC ? "" : `Cooperativas: ${nf(penC.v, 1)}% · `}${ym(q)} · IF.data e Documento 5300`)}
+    ${semE ? "" : kpiBox("Mulheres entre as pessoas físicas", z.pf ? nf(z.f / z.pf * 100, 1) : "—", "%", "", "flat", src)}
+    ${cI ? (semE ? "" : kpiBox(`Participação em ${esc(nR)}`, idsR.includes(cI.id) && zR.t ? nf(z.t / zR.t * 100, 2) : "—", "%", `${nf(sh, 2)}% dos cooperados do SNCC`, "flat", src))
+      : tudo ? kpiBox("Cooperativas com envio", nf(T.proc[T.proc.length - 1], 0), "", `de ${nf(T.esp[T.esp.length - 1], 0)} esperadas`, "flat", src)
+      : kpiBox("Participação no SNCC", nf(sh, 1), "%", `${nf(n0, 0)} de ${nf(ids.length, 0)} cooperativas com envio`, "flat", src)}</div>`;
+  // evolução: SNCC mensal; recorte e cooperativa no fim de cada trimestre
+  const fecha = (k) => CL.datas.map((d, j) => { let s = 0, n = 0; ids.forEach(id => { const o = CL.inst[id]; if (o.t[j]) { s += k === "pj" ? o.t[j] - o.pf[j] : o[k][j]; n++; } }); return { d, v: n ? s / un : null }; }).filter(p => p.v != null);
+  const mens = (f) => T.d.map((d, j) => ({ d, v: f(j) / 1e6 })), LL = tudo ? [["Total", mens(j => T.t[j]), css("--grafite"), 3], ["Pessoas físicas", mens(j => T.pf[j]), css("--grafite-2"), 1.8], ["Pessoas jurídicas", mens(j => T.t[j] - T.pf[j]), "#B07A4A", 1.8]]
+    : [["Total", fecha("t"), c, 3], ["Pessoas físicas", fecha("pf"), css("--grafite-2"), 1.8], ["Pessoas jurídicas", fecha("pj"), "#B07A4A", 1.8]];
+  const evo = block(`Evolução dos cooperados · ${esc(tudo ? "SNCC" : nm)}`, `${mil ? "Milhares" : "Milhões"} · ${tudo ? "mensal" : "fim de cada trimestre"}, desde ${ym(LL[0][1][0].d)}`,
+    tsChart(LL.map(([n, pts, k, w]) => ({ name: n, pts, c: k, w })), { zero: true, fmt: v => nf(v, mil && LL[0][1].some(p => p.v < 10) ? 1 : v >= 100 ? 0 : 1), label: "Cooperados" }), `${tudo ? "Soma de todas as cooperativas que enviaram em cada mês." : cI ? "Incorporadas somadas em todo o histórico." : "Cooperativas que hoje fazem parte do recorte, com as incorporadas somadas."} ${clLk("coop")}`);
+  const qs_ = P.meta.trimestres.filter(x => cliOk(x) && CL.datas.includes(x)), serP = (l) => qs_.map(x => ({ d: x, v: clPen(l, x)?.v ?? null })).filter(p => p.v != null);
+  const evP = block(`Cooperados com crédito · ${esc(nm)}`, "% dos cooperados · trimestral", tsChart([{ name: nm.length > 16 ? nm.slice(0, 15) + "…" : nm, pts: serP(ids), c, w: 3 }].concat(cI && e !== "coop" ? [{ name: nR.replace("Cooperativas", "Coop."), pts: serP(idsR), c: css("--grafite-2"), w: 1.8 }] : []).concat(tudo ? [] : [{ name: "Cooperativas", pts: serP(clIds("coop")), c: css("--grafite"), w: 1.6, dash: "4 3" }]), { unit: "%", fmt: v => nf(v, 1), dots: true, label: "Cooperados com crédito" }),
+    `Clientes com crédito ativo (IF.data, relatório 10) sobre cooperados do mesmo mês. ${clLk("coop")} · <a href="${esc(P.meta.url_ifd)}" target="_blank" rel="noopener">IF.data</a>`);
+  // sistemas e centrais
+  const sisDe = SIS.some(s => s[0] === e) ? e : RE_UF.exec(e)?.[1] || RECORTES.get(e)?.sis || cI?.sistema || "";
+  const G = [["coop", "Cooperativas"], ...SIS.map(s => [s[0], s[1]]), ["solteiras", "Cooperativas solteiras"]];
+  const Cn = P.escopos.filter(x => x.grupo === "central" && (!sisDe || sisDe === "coop" || sisDe === "solteiras" || RECORTES.get(x.id)?.sis === sisDe)).map(x => [x.id, x.nome]);
+  const extra = !G.concat(Cn).some(g => g[0] === e) ? [[e, nR]] : [];
+  const linG = ([g, n]) => { const l = clIds(g), s = g === "coop" ? { ...clSoma(l), ...clSNCC() } : clSoma(l), p = clPen(l, q); return { g, n, t: s.t, gr: s.g, pj: s.t ? s.pj / s.t * 100 : null, p: p?.v ?? null, k: s.n }; };
+  const tr = (x) => `<tr${x.g === e && !cI ? ' class="selp"' : ""}><td>${esc(x.n)}<small>${x.k} cooperativas</small></td><td class="num">${clMi(x.t)}</td><td class="num ${cls(x.gr)}">${sgn(x.gr)}</td><td class="num">${nf(x.pj, 1)}%</td><td class="num"><b>${x.p == null ? "—" : nf(x.p, 1) + "%"}</b></td></tr>`;
+  const cab = `<thead><tr><th>Grupo</th><th class="num">Cooperados</th><th class="num">12 meses</th><th class="num">PJ</th><th class="num">Com crédito</th></tr></thead>`;
+  const gs = G.map(linG).filter(x => x.t).concat(extra.map(linG)), ce = Cn.map(linG).filter(x => x.t).sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
+  const comp = `<div class="grid2">${block("Sistemas cooperativos", `Cooperados em ${ym(CL.meta.ref)} · com crédito em ${ym(q)}`, `<div class="tbl-wrap"><table>${cab}<tbody>${gs.map(tr).join("")}</tbody></table></div>`, `Variação: no total, sobre a soma publicada; nos sistemas, só com cooperativas presentes nos dois meses. PJ: pessoas jurídicas sobre o total.`)}
+    ${block("Cooperados com crédito por central", `% dos cooperados · ${ym(q)}${sisDe && RECORTES.has(sisDe) && !["coop", "solteiras"].includes(sisDe) ? " · " + esc(rNome(sisDe)) : ""}`, hbars(ce.map(x => ({ name: /^Confedera/.test(x.n) ? `${rNome(RECORTES.get(x.g)?.sis)}, sem central` : x.n.replace("Central ", ""), v: x.p, c: cor(rCor(x.g)), sel: x.g === e || (cI && cI.escopos.includes(x.g)) })), { L: 180, rowH: 23, fmt: v => nf(v, 1) + "%", axis: false, label: "Percentual com crédito por central" }), `Soma das singulares filiadas a cada central (cadastro do Banco Central). Sem central: singulares filiadas direto à confederação.`)}</div>`;
+  // posição: percentual com crédito × crescimento
+  const reg = (id) => { const i = clP(id), o = CL.inst[id], p = clPen([id], q), t1 = o.t[u], s = clSoma([id]); return { id, curto: i.curto, nome: i.nome, sub: `${(i.nome || "").slice(0, 46)}${i.uf ? " · " + i.uf : ""}${t1 ? "" : ` · sem envio em ${ym(CL.meta.ref)}`}`, c: instCor2(i), t: t1, g: s.g, p: p && p.v <= 100 ? p.v : null, pj: t1 ? s.pj / t1 * 100 : null, f: o.f && o.pf[u] ? o.f / o.pf[u] * 100 : null, cl: i.s[q]?.cli ?? null }; };
+  const L = (cI && !idsR.includes(cI.id) ? idsR.concat(cI.id) : idsR).map(reg);
+  const pts = L.filter(x => x.p != null && x.g != null && x.t >= 1000 && Math.abs(x.g) <= 60).sort((a, b) => b.t - a.t), top = pts.slice(0, 120), alvo = cI && pts.find(x => x.id === cI.id); if (alvo && !top.includes(alvo)) top.push(alvo);
+  const poucos = top.length <= 6, disp = block(`Crescimento e uso de crédito · ${esc(nR)}`, `Cada ponto é uma cooperativa · com crédito em ${ym(q)} (x) e crescimento dos cooperados em 12 meses (y)`,
+    scatterLin(top.map((x, k) => ({ x: x.p, y: x.g, name: x.curto, c: x.c, lbl: poucos || (!cI && k < 3), sel: cI && x.id === cI.id })), { xlab: "Cooperados com crédito, %", xn: "com crédito", yn: "crescimento", label: "Crescimento e uso de crédito" }),
+    `Até 120 maiores, com 1.000 cooperados ou mais e variação de até 60% (acima disso, em geral, é incorporação). Embaixo à direita: base que já usa crédito e cresce pouco. Em cima à esquerda: base que cresce e ainda usa pouco crédito.`);
+  const nAc = idsR.filter(id => (clPen([id], q)?.v ?? 0) > 100).length;
+  const tab = clTabela({ titulo: "Cooperativas por número de cooperados", sub: (n) => `${esc(nR)} · ${n} cooperativas · ${ym(CL.meta.ref)}`, linhas: L,
+    cols: [["t", "Cooperados", v => v ? nf(v, 0) : "sem envio"], ["g", "12 meses", v => sgn(v), true], ["cl", `Com crédito`, v => v == null ? "—" : nf(v, 0)], ["p", "% com crédito", v => v == null ? "—" : nf(v, 1) + "%"], ["pj", "% PJ", v => v == null ? "—" : nf(v, 1) + "%"], ["f", "% mulheres", v => v == null ? "—" : nf(v, 1) + "%"]],
+    meta: `Com crédito: clientes com operação ativa em ${ym(q)}, sobre os cooperados do mesmo mês.${nAc ? ` Sem percentual em ${nAc} ${nAc === 1 ? "cooperativa" : "cooperativas"} com mais tomadores que cooperados.` : ""} % mulheres: sobre as pessoas físicas. ${clLk("coop")}` });
+  return `<div><div class="eyebrow">Documento 5300 ${ym(CL.meta.ref)} · IF.data ${ym(q)}${tagNovo(CL.meta.novo_desde)}</div><h2>Cooperados e clientes · ${esc(nm)}</h2>
+    <p class="lede">Número de cooperados, crescimento da base e parcela que usa crédito.${tudo ? "" : " O total das cooperativas aparece como referência."} Para ver bancos, escolha um deles no recorte.</p></div>
+    ${falta}${cI ? faixaInst({ i: cI, contra: nR, kpis: kp }) : kp}<div class="grid2">${evo}${evP}</div>${comp}<div class="grid2">${disp}${clLado()}</div>${tab}`;
+}
+function clBancos(bI, falta) {
+  const e = CL_BANCOS.includes(cls_.esc) ? cls_.esc : "bancos", um = !bI && ["bb", "bradesco", "itau", "caixa", "santander"].includes(e) ? clBs(e)[0] : bI, L0 = um ? clBs("top5d") : clBs(e), M = um && !L0.includes(um) ? L0.concat(um) : L0;
+  const tri = CL.meta.tri, tr0 = clBant(), nm = um ? um.curto : rNome(e), src = `${ym(CL.meta.ref_tri)} · ranking ${clTri(tri)}`, cB = (b) => cor(clCorB[b.k] || "#8A9097");
+  const dp = (b) => { const a = clBp(b), c = clBp(b, tr0); return a != null && c != null ? a - c : null; };
+  let kp;
+  if (um) { const v = clBv(um), a = clBv(um, tr0), g = (k) => v[k] && a[k] ? (v[k] / a[k] - 1) * 100 : null, d = dp(um);
+    kp = `<div class="kpis">${kpiBox("Clientes", clMi(v[0]), "", g(0) == null ? "" : `${arrow(g(0))}${sgn(g(0))} em 12 meses`, cls(g(0)), `CCS e SCR · ${src}`)}
+      ${kpiBox("Com relacionamento ativo", clMi(v[1]), "", g(1) == null ? "" : `${arrow(g(1))}${sgn(g(1))} em 12 meses`, cls(g(1)), `CCS · ${src}`)}
+      ${kpiBox("Com operação de crédito", clMi(v[2]), "", g(2) == null ? "" : `${arrow(g(2))}${sgn(g(2))} em 12 meses`, cls(g(2)), `SCR · ${src}`)}
+      ${kpiBox("Clientes com crédito", clBp(um) == null ? "—" : nf(clBp(um), 1), "%", d == null ? "" : `${arrow(d)}${sgn(d, 1, " p.p.")} em 12 meses`, cls(d), `SCR sobre o total · ${src}`)}</div>`;
+  } else kp = `<div class="kpis">${M.slice().sort((a, b) => (clBv(b)[0] || 0) - (clBv(a)[0] || 0)).slice(0, 6).map(b => kpiBox(esc(clNomeB(b)), clMi(clBv(b)[0]), "", clBg(b) == null ? "" : `${arrow(clBg(b))}${sgn(clBg(b))} em 12 meses`, cls(clBg(b)), `${clBp(b) == null ? "" : `${nf(clBp(b), 1)}% com crédito · `}${src}`)).join("")}</div>`;
+  const serB = (b, f) => CL.meta.tris.map(x => ({ d: clDataTri(x), v: f(b, x) }));
+  const LB = um ? [um] : (e === "bancos" ? clBs("top5d") : M).slice().sort((a, b) => (clBv(b)[0] || 0) - (clBv(a)[0] || 0)).slice(0, 7);
+  const g1 = um ? block(`Clientes ao longo do tempo · ${esc(nm)}`, "Milhões · trimestral", tsChart([["Total", 0, cB(um), 3], ["Relacionamento", 1, css("--grafite-2"), 1.8], ["Crédito", 2, "#B07A4A", 1.8]].map(([n, k, c, w]) => ({ name: n, c, w, pts: serB(um, (b, x) => clBv(b, x)[k] == null ? null : clBv(b, x)[k] / 1e6) })), { zero: true, fmt: v => nf(v, 1), dots: true, label: "Clientes" }), `Relacionamento: CCS. Crédito: SCR. ${clLk("rank")}`)
+    : block("Clientes ao longo do tempo", `Milhões · trimestral${LB.length < M.length ? " · 7 maiores entre os 5 maiores bancos e os digitais" : ""}`, tsChart(LB.map(b => ({ name: b.curto, c: cB(b), w: 2, pts: serB(b, (y, x) => clBv(y, x)[0] == null ? null : clBv(y, x)[0] / 1e6) })), { zero: true, h: 300, fmt: v => nf(v, 0), label: "Clientes por banco" }), clLk("rank"));
+  const pc = M.filter(b => clBp(b) != null && (b.id || um || (clBv(b)[0] || 0) >= 5e6)).sort((a, b) => clBp(b) - clBp(a)).slice(0, 20);
+  const g2 = block("Clientes com crédito", `% dos clientes do conglomerado · ${ym(CL.meta.ref_tri)}`, hbars(pc.map(b => ({ name: clNomeB(b).slice(0, 26), v: clBp(b), c: cB(b), sel: b === um })), { L: 190, rowH: 24, fmt: v => nf(v, 1) + "%", axis: false, label: "Percentual com crédito por banco" }), `Clientes do SCR sobre o total (CCS e SCR).${e === "bancos" && !um ? " Até 20 conglomerados, com 5 milhões de clientes ou mais, ou da lista fixa do painel." : ""} ${clLk("rank")}`);
+  const lin = (bI || !um ? clBs(e === "bancos" || bI ? "bancos" : e) : clBs("bancos")).map(b => ({ id: b.id, curto: clNomeB(b), nome: b.curto, c: cB(b), t: clBv(b)[0], g: clBg(b), cl: clBv(b)[2], p: clBp(b), dp: dp(b) }));
+  const tab = clTabela({ titulo: "Conglomerados por número de clientes", sub: (n) => `${esc(um ? "Bancos" : rNome(e))} · ${n} conglomerados · ${ym(CL.meta.ref_tri)}`, linhas: lin,
+    cols: [["t", "Clientes", v => v == null ? "sem dado" : nf(v, 0)], ["g", "12 meses", v => sgn(v), true], ["cl", "Com crédito", v => v == null ? "—" : nf(v, 0)], ["p", "% com crédito", v => v == null ? "—" : nf(v, 1) + "%"], ["dp", "Em 12 meses, p.p.", v => v == null ? "—" : sgn(v, 1, ""), true]],
+    meta: `Conglomerados com 100 mil clientes ou mais: bancos, financeiras e instituições de pagamento. ${clLk("rank")}` });
+  return `<div><div class="eyebrow">Ranking de reclamações ${clTri(tri)} · posição de ${ym(CL.meta.ref_tri)}${tagNovo(CL.meta.novo_desde)}</div><h2>Cooperados e clientes · ${esc(nm)}</h2>
+    <p class="lede">Número de clientes por conglomerado, crescimento da base e parcela que usa crédito. Os cooperados estão nos recortes de cooperativas.</p></div>
+    ${falta}${bI ? faixaInst({ i: { curto: bI.curto, nome: "Conglomerado" }, kpis: kp }) : kp}<div class="grid2">${g1}${g2}</div><div class="solo">${clLado(um?.id)}</div>${tab}`;
+}
+// Ficha: cooperados (ou clientes totais do banco) ao lado dos clientes com crédito ativo
+function clKpiFicha(i) {
+  if (!CL) { if (!CLerr) carregaCL(); return kpiBox(i.tipo === "coop" ? "Cooperados" : "Clientes", "—", "", CLerr ? "sem atualização: a base não carregou" : "carregando…", "flat", ""); }
+  if (i.tipo === "coop") {
+    const o = CL.inst[i.id]; if (!o) return kpiBox("Cooperados", "—", "", "sem atualização: a cooperativa não aparece no Documento 5300", "flat", "Documento 5300");
+    const u = CL.datas.length - 1, j = o.t.reduce((a, v, k) => v ? k : a, -1), s = clSoma([i.id]), q = clQ(), p = clPen([i.id], q);
+    return kpiBox("Cooperados", clMi(o.t[j]), "", j < u ? `sem envio em ${ym(CL.meta.ref)}` : s.g == null ? "" : `${arrow(s.g)}${sgn(s.g)} em 12 meses`, j < u ? "flat" : cls(s.g), `${ym(CL.datas[j])} · Documento 5300`,
+      `<table class="mini"><tbody><tr><td>Pessoas físicas</td><td class="num">${nf(o.pf[j], 0)}</td></tr><tr><td>Pessoas jurídicas</td><td class="num">${nf(o.t[j] - o.pf[j], 0)}</td></tr><tr><td>Com crédito, ${ym(q)}</td><td class="num">${p ? nf(p.v, 1) + "%" : "—"}</td></tr></tbody></table>`);
+  }
+  const b = CL.bancos.find(x => x.id === i.id); if (!b) return "";
+  const v = clBv(b), g = clBg(b);
+  return kpiBox("Clientes (CCS e SCR)", clMi(v[0]), "", g == null ? "" : `${arrow(g)}${sgn(g)} em 12 meses`, cls(g), `${ym(CL.meta.ref_tri)} · ranking de reclamações`,
+    `<table class="mini"><tbody><tr><td>Relacionamento ativo</td><td class="num">${clMi(v[1])}</td></tr><tr><td>Com crédito (SCR)</td><td class="num">${clMi(v[2])}</td></tr><tr><td>% com crédito</td><td class="num">${clBp(b) == null ? "—" : nf(clBp(b), 1) + "%"}</td></tr></tbody></table>`);
+}
+// Visão geral: série mensal da soma de cooperados, abaixo do total anual do Panorama
+function clVisao() {
+  if (!CL) { if (!CLerr) carregaCL(); return ""; }
+  const T = CL.tot, u = T.d.length - 1, y = T.d.indexOf(backM(T.d[u], 12)), g = (T.t[u] / T.t[y] - 1) * 100;
+  return block("Cooperados do SNCC, mês a mês", `Milhões · soma das cooperativas · até ${ym(T.d[u])}${tagNovo(CL.meta.novo_desde)}`,
+    `<div class="pair"><div><span class="eyebrow">Cooperados · ${ym(T.d[u])}</span><span class="big">${nf(T.t[u] / 1e6, 2)} ${EN() ? "million" : "milhões"}</span><span class="${cls(g)}">${sgn(g)} em 12 meses</span></div><div><span class="eyebrow">Cooperativas com envio</span><span class="big">${nf(T.proc[u], 0)}</span><span>de ${nf(T.esp[u], 0)} esperadas</span></div></div>`
+    + tsChart([{ name: "Total", c: css("--grafite"), w: 3, pts: T.d.map((d, j) => ({ d, v: T.t[j] / 1e6 })) }, { name: "Pessoas físicas", c: css("--grafite-2"), w: 1.8, pts: T.d.map((d, j) => ({ d, v: T.pf[j] / 1e6 })) }], { zero: true, fmt: v => nf(v, 1), label: "Cooperados por mês" }),
+    `A soma conta mais de uma vez quem é associado a mais de uma cooperativa, por isso fica acima do total anual do Panorama, que conta cada CPF e CNPJ uma vez. Por cooperativa, sistema e central, e com os clientes dos bancos, na aba <a href="#clientes">Cooperados e clientes</a>. ${clLk("coop")}`);
 }
 /* ===================== Aba Concentração da carteira ===================== */
 // Maiores devedores (10, 50 e 100) nas notas explicativas das demonstrações financeiras (Central de Demonstrações Financeiras do SFN).
@@ -4037,12 +4250,13 @@ function renderRec() {
 // base em alerta (cadastro do BC incompleto, estados do território com dado anterior) e rotina parada há mais de 9 dias.
 let STATUS = null, STATUS_ERR = false;
 const BASES_ABA_REC = ["risco", "resultados", "posicao", "concentracao", "cadastro"];
-const BASES_ABA = { visao: ["carteira", "risco", "focus"], ruralsfn: ["safra", "carteira", "risco"], safra: ["safra", "cadastro"], carteira: ["carteira", "cadastro", "posicao"],
+const BASES_ABA = { visao: ["carteira", "risco", "focus", "clientes"], ruralsfn: ["safra", "carteira", "risco"], safra: ["safra", "cadastro"], carteira: ["carteira", "cadastro", "posicao"],
   risco: ["risco", "cadastro"], resultados: ["resultados", "cadastro"], rural: ["carteira", "cadastro"], quadro: ["posicao", "resultados", "cadastro"],
-  rankings: ["posicao", "safra", "cadastro"], posicao: ["posicao", "cadastro"], ficha: ["posicao", "resultados", "risco", "carteira", "safra", "historico"],
+  rankings: ["posicao", "safra", "cadastro"], posicao: ["posicao", "cadastro"], ficha: ["posicao", "resultados", "risco", "carteira", "safra", "historico", "clientes"],
+  clientes: ["clientes", "posicao", "cadastro"],
   consignado: ["risco"], expectativas: ["focus"], territorio: ["territorio"], reneg: ["reneg", "cadastro"], concentracao: ["concentracao"], recuperacao: BASES_ABA_REC, fontes: [] };
 const NOME_BASE = { safra: "Safra (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)",
-  focus: "Expectativas (Focus)", territorio: "Território (SICOR por município)", cadastro: "Cadastro de cooperativas do BC", reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual (IF.data)" };
+  focus: "Expectativas (Focus)", territorio: "Território (SICOR por município)", cadastro: "Cadastro de cooperativas do BC", reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)" };
 function alertas() {
   const el = $("#alertas"); if (!el) return;
   const L = [];
@@ -4062,8 +4276,8 @@ function alertas() {
   el.innerHTML = L.map(x => `<div class="aviso">${x}</div>`).join("");
 }
 /* ===================== Roteador ===================== */
-const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco", 5: "resultados", 6: "rural", 7: "quadro", 8: "rankings", 9: "posicao", 10: "ficha", 11: "fontes", 12: "consignado", 13: "expectativas", 14: "territorio", 15: "reneg", 16: "concentracao", 17: "recuperacao" };
-const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Visão geral", "Sistema financeiro como um todo, sem filtro de instituição"], [[3, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Avaliação por instituição", "Sistemas, centrais, bancos e cooperativas, com filtro"], [[11], "", ""]];
+const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco", 5: "resultados", 6: "rural", 7: "quadro", 8: "rankings", 9: "posicao", 10: "ficha", 11: "fontes", 12: "consignado", 13: "expectativas", 14: "territorio", 15: "reneg", 16: "concentracao", 17: "recuperacao", 18: "clientes" };
+const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Visão geral", "Sistema financeiro como um todo, sem filtro de instituição"], [[3, 18, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Avaliação por instituição", "Sistemas, centrais, bancos e cooperativas, com filtro"], [[11], "", ""]];
 /* Menu lateral. No celular, os dois grupos ficam na página e o toque abre o menu no grupo; no computador o menu já vem aberto (a escolha de fechar fica guardada). */
 const MENU = { aberto: false, grp: null };
 const icoM = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -4132,7 +4346,7 @@ function render() {
   const gc = $(".gav-c")?.scrollTop || 0, fo = document.activeElement?.closest?.("#gaveta a")?.getAttribute("href"); menuHTML();
   if ($(".gav-c")) $(".gav-c").scrollTop = gc; if (fo && MENU.aberto) $(`#gaveta a[href="${fo}"]`)?.focus({ preventScroll: true });
   alertas();
-  ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec })[aba()]();
+  ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec, clientes: renderClientes })[aba()]();
 }
 addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 { const r0 = render; render = function () { r0(); traduzTela(); }; }
@@ -4143,6 +4357,7 @@ try { Object.assign(rs, JSON.parse(localStorage.getItem("risco-filtros") || "{}"
 try { Object.assign(ps, JSON.parse(localStorage.getItem("pos-filtros") || "{}")); } catch (e) {}
 try { Object.assign(qs, JSON.parse(localStorage.getItem("res-filtros") || "{}")); } catch (e) {}
 try { Object.assign(fsel, JSON.parse(localStorage.getItem("ficha") || "{}")); } catch (e) {}
+try { Object.assign(cls_, JSON.parse(localStorage.getItem("clientes-filtros") || "{}")); } catch (e) {}
 try { Object.assign(cs, JSON.parse(localStorage.getItem("cart-filtros") || "{}")); } catch (e) {}
 try { Object.assign(vg, JSON.parse(localStorage.getItem("visao-filtros") || "{}")); } catch (e) {}
 try { Object.assign(vr, JSON.parse(localStorage.getItem("ruralsfn-filtros") || "{}")); } catch (e) {}

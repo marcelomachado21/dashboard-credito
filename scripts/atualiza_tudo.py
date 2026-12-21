@@ -31,6 +31,7 @@ BASES = [  # (arquivo, script, pasta de brutos)
     ("risco", "atualiza_risco.py", os.path.join(RAW, "bcb")),
     ("posicao", "atualiza_posicao.py", os.path.join(RAW, "bcb")),
     ("historico", "atualiza_historico.py", os.path.join(RAW, "bcb")),   # depois da posição: usa a lista de instituições, os recortes e a carteira dela
+    ("clientes", "atualiza_clientes.py", os.path.join(RAW, "bcb")),     # cooperados (Documento 5300) e clientes por banco; usa a lista de instituições da posição
     ("resultados", "atualiza_resultados.py", os.path.join(RAW, "bcb")),
     ("carteira", "atualiza_carteira.py", os.path.join(RAW, "bcb")),
     ("focus", "atualiza_focus.py", os.path.join(RAW, "bcb")),
@@ -148,6 +149,19 @@ def chk_historico(n, a):
         if k < len(d) - 1: raise AssertionError(f"{g}: ativo em {k} de {len(d)} semestres")
 
 
+def chk_clientes(n, a):
+    """Cooperados e clientes: datas não recuam, envio quase completo, soma coerente com o Panorama e grandes bancos presentes."""
+    m, am = n["meta"], (a or {}).get("meta", {}); nao_recua(m["ref"], am.get("ref"), "mês do Documento 5300"); nao_recua(m["tri"], am.get("tri"), "trimestre do ranking")
+    T = n["tot"]; faixa(T["t"][-1] / 1e6, 18, 45, "cooperados do SNCC (milhões, soma)")
+    faixa(T["proc"][-1] / T["esp"][-1] * 100 if T["proc"][-1] and T["esp"][-1] else None, 90, 100.5, "documentos 5300 processados (%)")
+    for x, y, d in zip(T["t"][-24:], T["t"][-23:], T["d"][-23:]): faixa((y / x - 1) * 100, -3, 5, f"variação mensal dos cooperados em {d} (%)")
+    if "2025-12" in T["d"]: faixa(T["t"][T["d"].index("2025-12")] / 21.2e6, 1.0, 1.3, "soma de dez/25 sobre os CPF/CNPJ distintos do Panorama (21,2 mi)")
+    if sum(1 for x in n["inst"].values() if x["t"][-1]) < 600: raise AssertionError("menos de 600 cooperativas com cooperados no último mês")
+    B = {b["k"]: b for b in n["bancos"]}
+    for k, lo, hi in (("caixa", 120, 220), ("bradesco", 80, 160), ("itau", 70, 150), ("bb", 60, 130), ("santander", 50, 120), ("nubank", 90, 200), ("inter", 30, 100)):
+        v = (B.get(k, {}).get("s", {}).get(m["tri"]) or [None])[0]; faixa(v / 1e6 if v else None, lo, hi, f"clientes de {k} (milhões)")
+
+
 def chk_resultados(n, a):
     nao_recua(n["meta"]["ref"], (a or {}).get("meta", {}).get("ref"), "referência dos balancetes")
     for g in ("sfn", "coop"): faixa(n["agg"][g]["r12"][-1]["roe"], 5, 30, f"ROE 12 meses ({g})")
@@ -224,7 +238,7 @@ def chk_concentracao(n, a):
         raise AssertionError("menos pontos publicados que na versão anterior")
 
 
-CHK = {"reneg_c": lambda n, a: chk_reneg_tx(n, a, "c"), "reneg_l": lambda n, a: chk_reneg_tx(n, a, "l"), "safra_c": lambda n, a: chk_safra_tx(n, a, "c"), "safra_l": lambda n, a: chk_safra_tx(n, a, "l"), "cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
+CHK = {"clientes": chk_clientes, "reneg_c": lambda n, a: chk_reneg_tx(n, a, "c"), "reneg_l": lambda n, a: chk_reneg_tx(n, a, "l"), "safra_c": lambda n, a: chk_safra_tx(n, a, "c"), "safra_l": lambda n, a: chk_safra_tx(n, a, "l"), "cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
 
 # ---------------- estabilidade: um dado já publicado não pode mudar muito de uma rodada para outra ----------------
 # Pega pontos que já existiam na versão publicada (meses passados, contagem de filiadas por grupo) e compara com a
@@ -254,6 +268,11 @@ def pontos(nome, d):
     elif nome == "posicao":
         for g in GRUPOS:
             for t, v in sorted(d.get("agg", {}).get(g, {}).items())[:-1]: P[("carteira IF.data", g, t)] = v.get("cart_ifd", v.get("cart"))   # antes de dez/26 a "cart" era a do IF.data
+    elif nome == "clientes":
+        for t, v in list(zip(d.get("tot", {}).get("d", []), d.get("tot", {}).get("t", [])))[:-1]: P[("cooperados", "SNCC", t)] = v
+        for b in d.get("bancos", []):
+            if b.get("id"):
+                for t, v in b["s"].items(): P[("clientes", b["k"], t)] = v[0]
     elif nome == "historico":
         dts = d.get("meta", {}).get("datas", [])
         for g in GRUPOS:
