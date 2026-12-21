@@ -60,16 +60,6 @@ h1 span { color: var(--muted); font-weight: 600; }
 #fxbar { padding-top: 12px; }
 #fxbar .aviso { margin: 0; font-size: 0.8rem; }
 @media (max-width: 700px) { .hdr-dir { align-items: flex-start; } .prefs { justify-content: flex-start; } }
-nav.tabs { border-bottom: 1px solid var(--line); position: relative; }
-nav.tabs .wrap { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-block: 10px; align-items: flex-start; }
-.tgrp { flex: none; border: 1.5px dashed #b5bdc2; border-radius: 12px; padding: 6px 8px 8px; display: grid; gap: 5px; }
-.tgrp:first-child { border-color: #8f979c; }
-.tcap { font-size: 0.66rem; color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; padding-left: 2px; position: sticky; left: 0; justify-self: start; }
-.tcap b { color: var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
-.trow, .tsolo { display: flex; gap: 6px; }
-.tsolo { flex: none; padding-top: 25px; }
-nav.tabs .wrap::-webkit-scrollbar { display: none; }
-.trow > span, nav.tabs a { flex: none; padding: 7px 13px; font-size: 0.82rem; font-weight: 600; color: #4a5258; background: #eef0f1; border-radius: 8px; white-space: nowrap; text-decoration: none; }
 .filters:has(#filters:empty) { display: none; }
 #qdview { min-width: 0; max-width: 100%; display: grid; gap: 14px; }
 #qdview > * { min-width: 0; }
@@ -108,32 +98,57 @@ nav.tabs .wrap::-webkit-scrollbar { display: none; }
 .qsort[aria-pressed="true"] { color: var(--accent-ink); }
 .secao { margin-top: 32px; padding-top: 18px; border-top: 2px solid var(--grafite); }
 .secao h2 { margin: 2px 0 4px; }
-nav.tabs a:hover { background: #e2e6e8; color: var(--ink); }
-nav.tabs a[aria-current="page"] { color: #fff; background: #00786c; }
-.tscroll { position: relative; min-width: 0; }
-.tarr, .tdica { display: none; }
-/* abas: um grupo por linha, rolagem lateral com seta, no celular e no computador */
-  nav.tabs .wrap { flex-direction: column; align-items: stretch; overflow: visible; gap: 8px; }
-  .tgrp { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-  .tcap { white-space: normal; position: static; }
-  .tdica { white-space: nowrap; }
-  .tscroll .trow { overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
-  .tscroll .trow::-webkit-scrollbar { display: none; }
-  .tdica { color: var(--accent-ink); font-weight: 600; }
-  .tgrp.mais .tdica { display: inline; }
-  .tarr { position: absolute; top: 0; bottom: 0; width: 46px; border: 0; padding: 0; cursor: pointer; z-index: 2; align-items: center; }
-  .tarr span { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: #00786c; color: #fff; font-size: 1.1rem; font-weight: 700; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
-  .tarr.r { right: -2px; justify-content: flex-end; background: linear-gradient(to right, rgba(255,255,255,0), var(--bg) 55%); }
-  .tarr.l { left: -2px; justify-content: flex-start; background: linear-gradient(to left, rgba(255,255,255,0), var(--bg) 55%); }
-  .tscroll.dir .tarr.r, .tscroll.esq .tarr.l { display: flex; }
-  .tsolo { padding-top: 0; justify-content: flex-end; }
-  .tsolo a { background: none !important; color: var(--accent-ink) !important; padding: 2px 4px !important; font-size: 0.8rem !important; }
-  .tsolo a::after { content: " ›"; }
-  .tsolo a[aria-current="page"] { text-decoration: underline; }
-
-
-.trow > span[title] { cursor: default; }
-.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line); }
+/* menu lateral: barra fixa no topo com a aba atual; a gaveta abre à esquerda com dois grupos que expandem */
+:root { --barra: 52px; }
+.barra { position: sticky; top: 0; padding-top: env(safe-area-inset-top, 0px); z-index: 11; background: var(--bg); border-bottom: 1px solid var(--line); }
+.barra .wrap { min-height: var(--barra); display: flex; align-items: center; gap: 12px; }
+.mbtn { font: inherit; font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 10px; background: #00786c; color: #fff; cursor: pointer; flex: none; }
+.mbtn:hover { background: #00655b; }
+/* os dois grupos, grandes, na própria página: o toque abre o menu já no grupo */
+.portas .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-block: 12px 0; }
+.porta { font: inherit; text-align: left; display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px; gap: 12px; align-items: center; padding: 14px; border: 1.5px solid #003641; border-radius: 14px; background: var(--bg); color: #003641; cursor: pointer; }
+.porta:hover { background: #eef4f5; }
+.porta > svg:first-child { width: 36px; height: 36px; justify-self: center; }
+.porta > svg:last-child { width: 22px; height: 22px; }
+.porta b { display: block; font-size: 1.02rem; line-height: 1.2; }
+.porta small { display: block; font-size: .8rem; line-height: 1.3; margin-top: 3px; opacity: .85; }
+.porta[aria-current="true"] { background: #003641; color: #fff; }
+.porta[aria-current="true"]:hover { background: #0a4753; }
+@media (max-width: 700px) { .porta { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px 6px; padding: 12px; align-content: start; } .porta > svg:first-child { width: 30px; height: 30px; justify-self: start; } .porta > svg:last-child { grid-column: 2; grid-row: 1; justify-self: end; } .porta > span { grid-column: 1 / -1; } .porta b { font-size: .98rem; } }
+.mbtn svg, .mfechar svg { width: 20px; height: 20px; }
+.onde { min-width: 0; line-height: 1.25; flex: 1; }
+.casa { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid #00786c; border-radius: 10px; color: var(--accent-ink); }
+.casa:hover { background: #eef4f5; } .casa svg { width: 22px; height: 22px; }
+.onde small { display: block; font-size: .7rem; color: var(--muted); }
+.onde b { display: block; font-size: .9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sombra { position: fixed; inset: 0; z-index: 20; background: rgba(20, 26, 29, .42); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+.gaveta { position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(330px, 88vw); background: var(--bg); border-right: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(-102%); visibility: hidden; transition: transform .22s ease, visibility .22s; padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); }
+body.menu .gaveta { transform: none; visibility: visible; }
+body.menu .sombra { opacity: 1; visibility: visible; }
+.gav-h { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 8px 18px; }
+.gav-h b { font-family: var(--f-display); font-stretch: 78%; font-weight: 800; font-size: 1.2rem; }
+.mfechar { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 10px; }
+.gav-c { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 14px; display: grid; gap: 10px; align-content: start; }
+.mg-b { font: inherit; width: 100%; text-align: left; display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 12px; align-items: center; padding: 14px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.mg-b:hover { border-color: var(--grafite-2); }
+.mg-i { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: #003641; color: #fff; }
+.mg-i svg { width: 24px; height: 24px; }
+.mg-b b { display: block; font-size: .98rem; line-height: 1.25; }
+.mg-b small { display: block; font-size: .76rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.mg-s { width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
+.mg-b[aria-expanded="true"] .mg-s { transform: rotate(180deg); }
+.mg-b[aria-expanded="true"] { background: var(--bg); border-color: var(--grafite-2); }
+.mg-l { display: grid; padding: 4px 0 6px 33px; }
+.mg-l[hidden] { display: none; }
+.mg-l a { display: flex; align-items: center; min-height: 42px; padding: 6px 12px; font-size: .88rem; line-height: 1.3; color: var(--ink); text-decoration: none; border-left: 2px solid var(--line); }
+.mg-l a:hover { background: var(--panel); }
+.mg-l a[aria-current="page"] { border-left-color: #00786c; color: var(--accent-ink); font-weight: 600; background: color-mix(in srgb, var(--accent) 9%, var(--bg)); }
+.gav-f { border-top: 1px solid var(--line); padding: 6px 18px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.gav-f a { display: flex; align-items: center; min-height: 44px; font-size: .88rem; font-weight: 600; color: var(--accent-ink); text-decoration: none; }
+.gav-f a[aria-current="page"] { text-decoration: underline; }
+/* no computador a gaveta empurra o conteúdo e fica aberta enquanto se troca de aba */
+@media (min-width: 1100px) { .sombra { display: none; } body { transition: padding-left .22s ease; } body.menu { padding-left: 330px; } body.menu .portas { display: none; } .gaveta { width: 330px; } }
+.filters { position: sticky; top: calc(var(--barra) + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line); }
 .filters .wrap { padding-block: 10px; display: grid; gap: 8px; }
 .frow { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .fgroup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -280,11 +295,14 @@ footer .wrap { padding-block: 0 32px; font-size: 0.74rem; color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
+<div class="barra"><div class="wrap" id="barra"></div></div>
+<div class="portas"><div class="wrap" id="portas"></div></div>
 <header class="top"><div class="wrap">
   <h1 id="titulo">Dashboard de Crédito <span>· SFN, SNCC e Agro</span></h1>
   <div class="hdr-dir"><div class="prefs" id="prefs" role="group" aria-label="Idioma e moeda"></div><div class="stamp" id="stamp">Carregando dados…</div></div>
 </div></header>
-<nav class="tabs" aria-label="Abas do painel"><div class="wrap" id="tabs"></div></nav>
+<div class="sombra" data-menu="0"></div>
+<nav class="gaveta" id="gaveta" aria-label="Menu do painel" inert></nav>
 <div class="filters"><div class="wrap" id="filters"></div></div>
 <main><div class="wrap" id="fxbar"></div><div class="wrap" id="view"><p class="empty">Carregando a Matriz de Dados do Crédito Rural…</p></div><div class="wrap" id="alertas" role="status"></div></main>
 <footer><div class="wrap">Dados públicos do Banco Central. Painel em validação (estágio 1).</div></footer>
@@ -2824,7 +2842,7 @@ function renderVisao() {
       ["#posicao", "Mapa de posicionamento", "Cada instituição contra o grupo"],
       ["#ficha", "Ficha da instituição", "Uma cooperativa, banco ou grupo combinado numa página"]];
     $("#view").innerHTML = `<div><div class="eyebrow">Dados públicos do Banco Central · sistema como um todo</div><h2>Visão geral do Sistema Financeiro Nacional</h2>
-      <p class="lede">Os grandes números do crédito no SFN: saldo, concessões, inadimplência e atraso. Aqui ficam as séries que só existem para o sistema ou por segmento (bancos e cooperativas); o crédito rural do sistema tem aba própria. Para ver um sistema, uma central ou uma instituição, use as abas do segundo grupo. Data de referência de cada base:</p></div>${strip}
+      <p class="lede">Os grandes números do crédito no SFN: saldo, concessões, inadimplência e atraso. Aqui ficam as séries que só existem para o sistema ou por segmento (bancos e cooperativas); o crédito rural do sistema tem aba própria. Para ver um sistema, uma central ou uma instituição, abra o menu em Avaliação por instituição. Data de referência de cada base:</p></div>${strip}
       ${kp}
       ${block("Destaques", "Calculados a partir das bases do painel", `<ol class="hl">${dest.map(d => `<li>${esc(d)}</li>`).join("")}</ol>`, "Frases montadas com os números de cada base; nenhuma estimativa.")}
       ${secao("visao-concessoes", `SGS · ${ym(C.meta.refs.sgs)} · Brasil`, "Saldo e concessões", "Séries do SGS, que existem só para o SFN como um todo e por modalidade.")}
@@ -4045,9 +4063,41 @@ function alertas() {
 }
 /* ===================== Roteador ===================== */
 const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco", 5: "resultados", 6: "rural", 7: "quadro", 8: "rankings", 9: "posicao", 10: "ficha", 11: "fontes", 12: "consignado", 13: "expectativas", 14: "territorio", 15: "reneg", 16: "concentracao", 17: "recuperacao" };
-const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Grandes números do SFN", "sem filtro de instituição"], [[3, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Sistemas, centrais e instituições", "recorte e, se quiser, uma instituição no filtro"], [[11], "", ""]];
+const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Visão geral", "Sistema financeiro como um todo, sem filtro de instituição"], [[3, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Avaliação por instituição", "Sistemas, centrais, bancos e cooperativas, com filtro"], [[11], "", ""]];
+/* Menu lateral. No celular, os dois grupos ficam na página e o toque abre o menu no grupo; no computador o menu já vem aberto (a escolha de fechar fica guardada). */
+const MENU = { aberto: false, grp: null };
+const icoM = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO_GRP = ['<path d="M4 20V11M9.3 20V5M14.7 20v-7M20 20V8"/>', '<path d="M3 9.5 12 4l9 5.5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20.5h18"/>'];
+function menuHTML() {
+  const k = Object.keys(ABA_ID).find(i => ABA_ID[i] === aba()), g0 = GRUPOS_ABAS.find(g => g[0].includes(+k));
+  const lk = (i) => `<a href="#${ABA_ID[i]}"${+k === i ? ' aria-current="page"' : ""}>${esc(t(ABAS[i]))}</a>`;
+  $("#portas").innerHTML = GRUPOS_ABAS.filter(g => g[1]).map(([ids, n], i) => `<button type="button" class="porta" data-porta="${i}" aria-controls="gaveta"${ids.includes(+k) ? ' aria-current="true"' : ""}>${icoM(ICO_GRP[i])}<span><b>${esc(t(n))}</b><small>${EN() ? `See the ${ids.length} views` : `Ver as ${ids.length} análises`}</small></span>${icoM('<path d="m9 5 7 7-7 7"/>')}</button>`).join("");
+  $("#barra").innerHTML = `<button type="button" class="mbtn" id="mbtn" data-menu="t" aria-controls="gaveta" aria-expanded="${MENU.aberto}">${icoM('<path d="M4 6.5h16M4 12h16M4 17.5h16"/>')}<span>Menu</span></button><div class="onde">${g0 && g0[1] ? `<small>${esc(t(g0[1]))}</small>` : ""}<b>${esc(t(ABAS[k]))}</b></div>${aba() === "visao" ? "" : `<a class="casa" href="#visao" aria-label="${esc(t("Voltar ao início"))}" title="${esc(t("Voltar ao início"))}">${icoM('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>')}</a>`}`;
+  $("#gaveta").innerHTML = `<div class="gav-h"><b>Menu</b><button type="button" class="mfechar" data-menu="0" aria-label="${esc(t("Fechar menu"))}">${icoM('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div><div class="gav-c">`
+    + GRUPOS_ABAS.filter(g => g[1]).map(([ids, n, sub], i) => `<div><button type="button" class="mg-b" data-mgrp="${i}" aria-expanded="${MENU.grp === i}" aria-controls="mg-${i}"><span class="mg-i">${icoM(ICO_GRP[i])}</span><span><b>${esc(t(n))}</b><small>${esc(t(sub))}</small></span><svg class="mg-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="mg-l" id="mg-${i}"${MENU.grp === i ? "" : " hidden"}>${ids.map(lk).join("")}</div></div>`).join("")
+    + `</div><div class="gav-f">${lk(11)}</div>`;
+}
+const menuLargo = () => matchMedia("(min-width: 1100px)").matches;
+const grpAtual = () => { const i = GRUPOS_ABAS.findIndex(g => g[1] && g[0].some(x => ABA_ID[x] === aba())); return i < 0 ? null : i; };
+function menuAbre(v, grp = grpAtual(), foco = true) {
+  MENU.aberto = v; const g = $("#gaveta"); if (v) menuGrp(grp);
+  if (foco && menuLargo()) try { localStorage.setItem("menu-fechado", v ? "" : "1"); } catch (e) {}
+  document.body.classList.toggle("menu", v); g.inert = !v; $("#mbtn")?.setAttribute("aria-expanded", v);
+  if (!foco) return;
+  if (v) g.querySelector(`[data-mgrp="${grp ?? 0}"]`).focus({ preventScroll: true }); else $("#mbtn")?.focus({ preventScroll: true });
+}
+function menuGrp(i) {
+  MENU.grp = i;
+  document.querySelectorAll("[data-mgrp]").forEach(b => { const on = +b.dataset.mgrp === i && i !== null; b.setAttribute("aria-expanded", on); $("#mg-" + b.dataset.mgrp).hidden = !on; });
+}
+document.addEventListener("click", (ev) => {
+  const m = ev.target.closest("[data-menu]"); if (m) return menuAbre(m.dataset.menu === "t" ? !MENU.aberto : false);
+  const pt = ev.target.closest("[data-porta]"); if (pt) return menuAbre(true, +pt.dataset.porta);
+  const g = ev.target.closest("[data-mgrp]"); if (g) return menuGrp(MENU.grp === +g.dataset.mgrp ? null : +g.dataset.mgrp);
+  if (ev.target.closest("#gaveta a") && !menuLargo()) menuAbre(false);
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && MENU.aberto) menuAbre(false); });
 const aba = () => { const h = location.hash.slice(1); return h.startsWith("ficha") ? "ficha" : Object.values(ABA_ID).includes(h) ? h : "visao"; };
-document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-tarr]"); if (!b) return; const row = b.parentElement.querySelector(".trow"); row.scrollBy({ left: +b.dataset.tarr * row.clientWidth * 0.7 }); });
 function fxContexto() {          // data-base e tipo de valor de cada aba, para a conversão em dólar
   const a = aba(), m = (x) => x ? String(x).slice(0, 7) : null, ult = FX ? Object.keys(FX.fim).sort().pop() : null;
   const janela = (fim, n) => { if (!fim) return null; const out = []; let [y, mm] = fim.split("-").map(Number); for (let k = 0; k < n; k++) { out.unshift(`${y}-${String(mm).padStart(2, "0")}`); mm--; if (!mm) { mm = 12; y--; } } return out; };
@@ -4079,19 +4129,13 @@ function render() {
   FXD = fxContexto();
   $("#prefs").innerHTML = prefsHTML(); $("#fxbar").innerHTML = fxBarra();
   $("#titulo").innerHTML = EN() ? "Credit Dashboard <span>· Brazilian financial system, credit unions and agribusiness</span>" : "Dashboard de Crédito <span>· SFN, SNCC e Agro</span>";
-  const TX = { dica: (n) => EN() ? `${n} tabs, swipe or use the arrow →` : `${n} abas, deslize ou use a seta →`, ant: t("Ver abas anteriores"), mais: t("Ver mais abas") };
-  const tab = (i) => `<a href="#${ABA_ID[i]}"${aba() === ABA_ID[i] ? ' aria-current="page"' : ""}>${esc(t(ABAS[i]))}</a>`;
-  $("#tabs").innerHTML = GRUPOS_ABAS.map(([ids, t0, sub0]) => [ids, t(t0), t(sub0)]).map(([ids, t, sub]) => t ? `<div class="tgrp" role="group" aria-label="${esc(t)}"><div class="tcap"><b>${esc(t)}</b> · ${esc(sub)}${ids.length > 2 ? `<span class="tdica"> · ${TX.dica(ids.length)}</span>` : ""}</div><div class="tscroll"><button class="tarr l" type="button" data-tarr="-1" aria-label="${TX.ant}"><span>‹</span></button><div class="trow">${ids.map(tab).join("")}</div><button class="tarr r" type="button" data-tarr="1" aria-label="${TX.mais}"><span>›</span></button></div></div>` : `<div class="tsolo">${ids.map(tab).join("")}</div>`).join("");
-  document.querySelectorAll("#tabs .tscroll").forEach(sc => { const row = sc.querySelector(".trow"), at = row.querySelector("a[aria-current]");
-    const upd = () => { sc.classList.toggle("esq", row.scrollLeft > 4); sc.classList.toggle("dir", row.scrollLeft + row.clientWidth < row.scrollWidth - 4); sc.parentElement.classList.toggle("mais", row.scrollWidth > row.clientWidth + 4); };
-    if (at && row.scrollWidth > row.clientWidth) { row.style.scrollBehavior = "auto"; row.scrollLeft = Math.max(0, at.offsetLeft - row.offsetLeft - 40); row.style.scrollBehavior = ""; }
-    row.addEventListener("scroll", upd, { passive: true }); upd(); sc._upd = upd; });
+  const gc = $(".gav-c")?.scrollTop || 0, fo = document.activeElement?.closest?.("#gaveta a")?.getAttribute("href"); menuHTML();
+  if ($(".gav-c")) $(".gav-c").scrollTop = gc; if (fo && MENU.aberto) $(`#gaveta a[href="${fo}"]`)?.focus({ preventScroll: true });
   alertas();
   ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec })[aba()]();
 }
 addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 { const r0 = render; render = function () { r0(); traduzTela(); }; }
-addEventListener("resize", () => document.querySelectorAll("#tabs .tscroll").forEach(sc => sc._upd && sc._upd()), { passive: true });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", render);
 new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 try { Object.assign(st, JSON.parse(localStorage.getItem("safra-filtros") || "{}")); } catch (e) {}
@@ -4110,6 +4154,7 @@ try { Object.assign(ts, JSON.parse(localStorage.getItem("terr-filtros") || "{}")
 { const E = ["e2", "e3"]; if (E.includes(rs.ord)) rs.ord = "ap"; if (E.includes(ps.x)) ps.x = "cresc"; if (E.includes(ps.y)) ps.y = "ap";
   if (E.includes(rks.ind)) { rks.ind = "ap"; rks.dir = "asc"; } if (E.includes(qd.ord)) qd.ord = "ap"; if (qd.ord === "lucro") qd.ord = "res"; if (fsel.gord === "e3") fsel.gord = "ap"; }
 render();
+{ let f = ""; try { f = localStorage.getItem("menu-fechado"); } catch (e) {} if (menuLargo() && !f) menuAbre(true, grpAtual(), false); }
 if (EN() || PREF.cur === "usd") prefsCarregar().then(render);
 carregar("status").then(s => { STATUS = s; render(); }).catch(() => { STATUS_ERR = true; render(); });
 carregar("safra").then(d => {

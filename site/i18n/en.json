@@ -1,4 +1,11 @@
 {
+"Voltar ao início": "Back to start",
+"Fechar menu": "Close menu",
+"Sistemas, centrais, bancos e cooperativas, com filtro": "Systems, central credit unions, banks and credit unions, with a filter",
+"Sistema financeiro como um todo, sem filtro de instituição": "The financial system as a whole, no institution filter",
+"Avaliação por instituição": "Institution analysis",
+"Visão geral": "Overview",
+"saldo, concessões, inadimplência e atraso. Aqui ficam as séries que só existem para o sistema ou por segmento (bancos e cooperativas); o crédito rural do sistema tem aba própria. Para ver um sistema, uma central ou uma instituição, abra o menu em Avaliação por instituição. Data de referência de cada base:": "balance, new loans, NPL and arrears. This tab holds the series that exist only for the system or by segment (banks and credit unions); the system's rural credit has its own tab. To see a system, a central or an institution, open the menu under Institution analysis. Reference date of each source:",
 " (PTAX de fim de cada mês)": " (end-of-month PTAX)",
 " (PTAX média de cada mês)": " (average PTAX of each month)",
 "\"Falhou\" ou \"reprovado\":": "\"Failed\" or \"rejected\":",
