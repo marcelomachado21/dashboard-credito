@@ -145,6 +145,13 @@ def processa_cdsfn(cnpjs, sem, quer_c=True, quer_b=False, chk_b=None):
     return res["c"], res["b"]
 
 
+def cart_ifd(q):
+    """Carteira de crédito do IF.data (R$ bi), a régua das conferências. Desde dez/26, o campo "cart" da base de posição é o saldo
+    líquido do balancete: usá-lo aqui reprovou pontos válidos na rodada de 07/12/2026."""
+    q = q or {}
+    return q.get("cart_ifd") if "cart_ifd" in q else q.get("cart")
+
+
 def confere_carteira(r, cart_bi, tipo):
     """Cooperativa: base implícita da tabela (valor ÷ %) entre 0,8 e 1,25 vez a carteira de crédito do IF.data na mesma data.
     Fora disso, a tabela vai para conferência: o % não está sobre a carteira de crédito. Banco não passa por esta conferência:
@@ -170,10 +177,10 @@ def confere_baixas(r, inst, sem):
     if not r or r.get("st") != "ok": return r
     q = ((inst or {}).get("s") or {}).get(sem) or {}
     cands = [r] + list(r.get("cands") or [])
-    if not q.get("cart"):
+    if not cart_ifd(q):
         return {k: v for k, v in r.items() if k != "cands"} if r.get("unid_mil") else {**{k: v for k, v in r.items() if k != "cands"}, "st": "conferir", "motivo": "sem unidade na nota e sem IF.data para conferir"}
     for c in cands:                                   # primeira tabela que fecha e cujo saldo final confere com o IF.data
-        ref = q["cart"] * 1e6 * ((q.get("prov") or 0) / 100 if c.get("tipo") == "provisao" else 1)      # R$ mil
+        ref = cart_ifd(q) * 1e6 * ((q.get("prov") or 0) / 100 if c.get("tipo") == "provisao" else 1)      # R$ mil
         if ref <= 0: continue
         for u in ([1.0] if c.get("unid_mil") else [1.0, 0.001, 1000.0]):
             razao = abs(c["fim"]) * u / ref
@@ -336,8 +343,8 @@ def main():
         so = set(os.environ["CONC_SO"].split(",")); univ = [i for i in univ if i["id"] in so]
     lid = lideres(pos["meta"]["ref"], meta_c.get("lideres", {}))
     cnpjs = lambda i: [i["id"]] if not i["id"].startswith("C") else (LIDER_EXTRA.get(i["id"], []) + ([lid[i["id"]]] if lid.get(i["id"]) else []))
-    cart = lambda i: (i.get("s", {}).get(pos["meta"]["ref"]) or {}).get("cart") or 0
-    cart_em = lambda i, s: (i.get("s", {}).get(s) or {}).get("cart")      # carteira (R$ bi) no IF.data, no mesmo mês
+    cart = lambda i: cart_ifd(i.get("s", {}).get(pos["meta"]["ref"])) or 0
+    cart_em = lambda i, s: cart_ifd(i.get("s", {}).get(s))      # carteira (R$ bi) no IF.data, no mesmo mês
     ordem = sorted(univ, key=lambda i: (i["id"] not in TOP5, -cart(i)))
 
     # fila: semestres mais recentes primeiro; dentro do semestre, os 5 maiores e depois por tamanho da carteira
