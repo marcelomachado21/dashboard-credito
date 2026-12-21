@@ -65,7 +65,7 @@ c = json.loads(baixa(SITE + "conteudosite?identificador=divulgacaoCCO"))["conteu
 q = urllib.parse.urlencode({"tronco": c["tronco"], "guidLista": c["guidLista"], "ordem": "Title desc", "pasta": "/cont2"}, quote_via=urllib.parse.quote)
 arqs = {}
 for x in json.loads(baixa(SITE + "Documentos/byListGuid?" + q))["conteudo"]:
-    m = re.match(r"(\d{6})CCOCOOPERATIVA", x.get("Nome") or "")
+    m = re.match(r"(\d{6})CCOCOOPERATIVA", (x.get("Nome") or "").upper())
     if m and x.get("Url"): arqs[m.group(1)] = x
 if len(arqs) < 100: raise SystemExit(f"lista do Documento 5300 com só {len(arqs)} meses")
 ref = max(arqs)
