@@ -20,7 +20,7 @@ while fila-set(vis) and len(vis)<900:
             vis[n]=t; fila|=set(re.findall(r'(chunk-[A-Z0-9]+\.js)',t))
 
 n=next(re.search(r'download-filter\.component-[A-Z0-9]+\.js',t).group(0) for t in vis.values() if 'download-filter.component-' in t)
-t=q(B+"/"+n); print(n,len(t)); print(t[:9000])
+t=q(B+"/"+n); print(n,len(t)); print(t[9000:]); print("SVC",vis.get("chunk-GKG6G3VS.js","")[:9000])
 for c in set(re.findall(r'(chunk-[A-Z0-9]+\.js)',t)):
     if c not in vis: vis[c]=q(B+"/"+c); print("extra",c,len(vis[c]))
 for c,t in vis.items():
