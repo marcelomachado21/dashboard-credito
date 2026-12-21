@@ -18,7 +18,10 @@ while fila-set(vis) and len(vis)<900:
     with T(8) as e:
         for n,t in zip(l,e.map(lambda n:q(B+"/"+n),l)):
             vis[n]=t; fila|=set(re.findall(r'(chunk-[A-Z0-9]+\.js)',t))
-print("chunks",len(vis))
-for n,t in vis.items():
-    for m in list(re.finditer(r'bcb-download-filter"',t))[:2]: print("##",n,t[max(0,m.start()-300):m.end()+5500],"\n")
-    for m in re.finditer(r'[`"\'][^`"\']{0,80}(?:api/servico|/servico/sitebcb|sitebcb/)[^`"\']{0,120}[`"\']',t): print("url",n,m.group(0))
+
+n=next(re.search(r'download-filter\.component-[A-Z0-9]+\.js',t).group(0) for t in vis.values() if 'download-filter.component-' in t)
+t=q(B+"/"+n); print(n,len(t)); print(t[:9000])
+for c in set(re.findall(r'(chunk-[A-Z0-9]+\.js)',t)):
+    if c not in vis: vis[c]=q(B+"/"+c); print("extra",c,len(vis[c]))
+for c,t in vis.items():
+    for m in re.finditer(r'getDownload|/api/servico/|Documentos?Listagem|sitebcb/',t): print("##",c,t[max(0,m.start()-200):m.end()+300].replace("\n"," "))
