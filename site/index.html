@@ -396,6 +396,7 @@ function seletorRecorte(ids, sel, set, o = {}) {
   }
   if (!ids.includes(sel)) { sel = ids.includes("coop") ? "coop" : ids[0]; set(sel); }     // recorte salvo que não existe mais
   const I = new Set(ids), d = decompoe(sel);
+  if (d.base === sel && d.uf !== "BR" && BASES_UF.includes(sel) && I.has(`${sel}_${d.uf.toLowerCase()}`)) d.uf = "BR";   // recorte nacional na tela: o Estado mostra Brasil, não o último estado usado
   RSET = { ids: I, set, onUF: o.onUF, ...d };
   const nac = ids.filter(i => ["agregado", "conglomerado", "sistema", "banco"].includes(RECORTES.get(i).grupo)).sort((a, b) => RECORTES.get(a).ord - RECORTES.get(b).ord);
   if (!nac.includes(d.base)) nac.push(d.base);
