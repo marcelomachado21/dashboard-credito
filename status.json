@@ -1,0 +1,133 @@
+{
+ "verificado_em": "2026-12-26T11:08:45+00:00",
+ "forcado": false,
+ "segundos": 733,
+ "bases": {
+  "safra": {
+   "segundos": 2,
+   "saida": "{\"safra\": \"sem mudan\\u00e7a\", \"last_modified\": \"Wed, 23 Dec 2026 12:14:23 GMT\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "safra_c": {
+   "segundos": 1,
+   "saida": "{\"safra\": \"sem mudan\\u00e7a\", \"last_modified\": \"Wed, 23 Dec 2026 12:14:23 GMT\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "safra_l": {
+   "segundos": 1,
+   "saida": "{\"safra\": \"sem mudan\\u00e7a\", \"last_modified\": \"Wed, 23 Dec 2026 12:14:23 GMT\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 8,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg_c": {
+   "segundos": 3,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg_l": {
+   "segundos": 3,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 301,
+   "saida": "{\"risco\": \"sem mudan\\u00e7a\", \"refs\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-09\"}}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-09"
+   }
+  },
+  "posicao": {
+   "segundos": 192,
+   "saida": "{\"posicao\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "historico": {
+   "segundos": 1,
+   "saida": "{\"historico\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "clientes": {
+   "segundos": 3,
+   "saida": "{\"clientes\": \"sem mudança\", \"ref\": \"2026-08\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-08"
+  },
+  "resultados": {
+   "segundos": 25,
+   "saida": "{\"resultados\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 72,
+   "saida": "{\"carteira\": \"sem mudan\\u00e7a\", \"refs\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 4,
+   "saida": "{\"focus\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-18\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-12-18"
+  },
+  "cambio": {
+   "segundos": 1,
+   "saida": "{\"cambio\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-24\"}",
+   "verificado": "2026-12-25",
+   "situacao": "sem mudança",
+   "ref": "2026-12-24"
+  },
+  "territorio": {
+   "segundos": 1786,
+   "saida": "{\"territorio\": \"2026-11\", \"ufs_ok\": 27, \"ufs_mantidas\": [], \"linhas\": 1598171}",
+   "verificado": "2026-12-22",
+   "situacao": "atualizado",
+   "ref": "2026-11"
+  },
+  "concentracao": {
+   "segundos": 733,
+   "saida": "concentração: 48 documentos nesta rodada (48 com erro), 48 pendentes, ref 2026-06, 12 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'erro': 16, 'pendente': 323}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'erro': 23, 'pendente': 323",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-06",
+   "alerta": "carga em andamento: 48 documentos ainda não consultados"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-25",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-26"
+}
