@@ -25,9 +25,9 @@ with sync_playwright() as p:
     for aba in ["clientes", "taxas"]:
         pm = br.new_page(viewport={"width": 390, "height": 844}); pm.goto(B + "index.html#" + aba); pm.wait_for_timeout(5000)
         print("largura celular", aba, pm.evaluate("document.documentElement.scrollWidth"), pm.evaluate("[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > 392).slice(0,4).map(e => e.tagName + '.' + e.className + '#' + e.id).join(' | ')")); pm.close()
-    for rep in range(2):
+    for rep, arq in ((0, "index.html"), (1, "index_main.html")):
         pc = br.new_page(viewport={"width": 1280, "height": 900}); e2 = []; pc.on("pageerror", lambda e: e2.append(str(e)))
-        pc.goto(B + "index.html#reneg"); pc.wait_for_timeout(3500); pc.goto(B + "index.html#concentracao"); pc.wait_for_timeout(6000)
-        print("concentracao depois de reneg", rep, e2[:3], pc.evaluate("document.getElementById('view').innerText.slice(0,80)").replace("\n", " ")); pc.close()
+        pc.goto(B + arq + "#reneg"); pc.wait_for_timeout(3500); pc.goto(B + arq + "#concentracao"); pc.wait_for_timeout(6000)
+        print("concentracao depois de reneg", arq, e2[:3], pc.evaluate("document.getElementById('view').innerText.slice(0,80)").replace("\n", " ")); pc.close()
     pg.goto(B + "index.html#fontes"); pg.wait_for_timeout(4000); pg.screenshot(path="out/shots/fontes.png", full_page=True)
     br.close()
