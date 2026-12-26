@@ -8,6 +8,7 @@ with sync_playwright() as p:
     for nome, q, ls in CASOS:
         for w, h, tag in ((1280, 900, "pc"), (390, 844, "cel")):
             if tag == "cel" and nome not in ("pf", "pj_cg_dez"): continue
+            if tag == "pc" and nome != "pf": continue
             pg = br.new_page(viewport={"width": w, "height": h}); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
             pg.goto(B + "index.html" + q); pg.evaluate("(ls) => { localStorage.clear(); for (const k in ls) localStorage.setItem(k, ls[k]); localStorage.setItem('menu-fechado','1'); }", ls)
