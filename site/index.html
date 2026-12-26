@@ -319,7 +319,7 @@ async function carregar(nome) {
 }
 
 (() => {
-const ABAS = ["Visão geral do SFN","Crédito rural no SFN","Safra de crédito rural / contratações","Perfil da carteira","Qualidade e risco","Resultados","Carteira rural / estoque","Quadro de indicadores por instituição","Rankings","Mapa de posicionamento","Ficha da instituição","Fontes e metodologia","Consignado","Expectativas de mercado","Crédito rural por território","Renegociação de dívidas rurais","Concentração da carteira","Recuperação e perda","Cooperados e clientes"];
+const ABAS = ["Visão geral do SFN","Crédito rural no SFN","Safra de crédito rural / contratações","Perfil da carteira","Qualidade e risco","Resultados","Carteira rural / estoque","Quadro de indicadores por instituição","Rankings","Mapa de posicionamento","Ficha da instituição","Fontes e metodologia","Consignado","Expectativas de mercado","Crédito rural por território","Renegociação de dívidas rurais","Concentração da carteira","Recuperação e perda","Cooperados e clientes","Taxas de juros"];
 const MES = ["jul","ago","set","out","nov","dez","jan","fev","mar","abr","mai","jun"];
 const MESF = ["julho","agosto","setembro","outubro","novembro","dezembro","janeiro","fevereiro","março","abril","maio","junho"];
 const FIN = [["all","Todas"],["c","Custeio"],["i","Investimento"],["m","Comercialização"],["n","Industrialização"]];
@@ -814,7 +814,7 @@ function barMonthly(series, o = {}) {        // barras agrupadas por mês
   return `<svg class="chart" id="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "gráfico de barras")}">${g}</svg>`;
 }
 function divergingBars(items, o = {}) {        // barras horizontais de variação, com zero no centro
-  const W = 640, rowH = 24, T = 6, L = 150, R = 70, H = T + items.length * rowH + 18;
+  const W = 640, rowH = o.rowH || 24, T = 6, L = o.L || 150, R = 70, H = T + items.length * rowH + 18;
   const CAP = 80, cl = (v) => Math.max(-CAP, Math.min(CAP, v));
   const ext = Math.max(10, ...items.map(i => Math.abs(cl(i.v ?? 0))));
   const tk = ticks(-ext, ext, 4), mn = tk[0], mx = tk[tk.length - 1];
@@ -2377,9 +2377,9 @@ function carregaTerr() { if (carregandoT) return; carregandoT = true; carregar("
 let C = null, Cerr = "", carregandoC = false;
 function carregaCart() { if (carregandoC) return; carregandoC = true; carregar("carteira").then(d => { C = d; render(); }).catch(e => { Cerr = e.message; render(); }); }
 function precisa(lista) {          // garante que as bases estejam carregadas; devolve true quando todas estão prontas
-  const st = { safra: () => D, risco: () => R, posicao: () => P, resultados: () => Q, carteira: () => C, focus: () => F, territorio: () => T, reneg: () => RN, concentracao: () => CO, clientes: () => CL };
-  const er = { risco: () => Rerr, posicao: () => Perr, resultados: () => Qerr, carteira: () => Cerr, focus: () => Ferr, territorio: () => Terr, reneg: () => RNerr, concentracao: () => COerr, clientes: () => CLerr };
-  const go = { risco: carregaRisco, posicao: carregaPos, resultados: carregaRes, carteira: carregaCart, focus: carregaFocus, territorio: carregaTerr, reneg: carregaRN, concentracao: carregaCO, clientes: carregaCL };
+  const st = { safra: () => D, risco: () => R, posicao: () => P, resultados: () => Q, carteira: () => C, focus: () => F, territorio: () => T, reneg: () => RN, concentracao: () => CO, clientes: () => CL, taxas: () => TX };
+  const er = { risco: () => Rerr, posicao: () => Perr, resultados: () => Qerr, carteira: () => Cerr, focus: () => Ferr, territorio: () => Terr, reneg: () => RNerr, concentracao: () => COerr, clientes: () => CLerr, taxas: () => TXerr };
+  const go = { risco: carregaRisco, posicao: carregaPos, resultados: carregaRes, carteira: carregaCart, focus: carregaFocus, territorio: carregaTerr, reneg: carregaRN, concentracao: carregaCO, clientes: carregaCL, taxas: carregaTX };
   let ok = true;
   lista.forEach(k => { if (!st[k]()) { ok = false; if (go[k] && !(er[k] && er[k]())) go[k](); } });
   return ok;
@@ -3644,6 +3644,7 @@ function renderFontes() {
     ["Panorama do SNCC", "Visão geral do SFN (cooperados)", "Cooperados do sistema cooperativo: total, pessoas físicas e jurídicas (CPF/CNPJ distintos, Documento 5300); só o total do SNCC", "Anual", "~6 meses", ym(SNCC_COOP.ref), SNCC_COOP.url],
     ["Cooperados por Cooperativa (Documento 5300)", "Cooperados e clientes; Ficha; Visão geral do SFN", "Cooperados por cooperativa: total, pessoas físicas, jurídicas e sexo; desde jan/2016", "Mensal", "~1 mês", CL ? ym(CL.meta.ref) : "carregue a aba", "https://www.bcb.gov.br/estabilidadefinanceira/cooperados_cooperativa"],
     ["Ranking de reclamações", "Cooperados e clientes; Ficha", "Clientes por conglomerado: total (CCS e SCR), relacionamento ativo (CCS) e operação de crédito (SCR)", "Trimestral", "~2 meses", CL ? ym(CL.meta.ref_tri) : "carregue a aba", "https://www.bcb.gov.br/meubc/rankingreclamacoes"],
+    ["Taxas de juros de operações de crédito", "Taxas de juros", "Taxa média por modalidade e instituição (bancos e financeiras): PF e PJ em janelas de 5 dias úteis, imobiliário por mês; sem volume, crédito rural e cooperativas singulares; desde jan/2012", "Semanal (janela nova a cada dia útil)", "~1 semana", TX ? `${dmy(TX.meta.ult[0])} a ${dmy(TX.meta.ult[1])}` : "carregue a aba", "https://www.bcb.gov.br/estatisticas/reporttxjuros"],
     ["Relação de instituições em funcionamento", "Todas", "Cadastro de cooperativas e bancos, filiação a centrais", "Diária", "—", "consulta a cada rodada", "https://www.bcb.gov.br/estabilidadefinanceira/relacao_instituicoes_funcionamento"],
     ["Lista de cooperativas do Sicoob", "Nomes e números", "Número, nome e CNPJ das cooperativas e centrais do Sicoob", "Eventual", "—", "out/26", "https://www.sicoob.com.br/documents/128035770/192856421/Lista_dos_DPO-Cooperativa-Central-CCS.pdf"],
     ["Central de Demonstrações Financeiras do SFN", "Concentração da carteira; Recuperação e perda", "Notas explicativas: tabela de maiores devedores (maior, 10, 20, 50 e 100) e baixas para prejuízo (movimentação da provisão ou da carteira) por instituição; Sicoob e Sicredi pelas demonstrações combinadas, nos sites dos sistemas", "Semestral (junho e dezembro)", "60 a 90 dias", CO?.meta?.ref ? ym(CO.meta.ref) : "carregue a aba", "https://www.bcb.gov.br/estabilidadefinanceira/cdsfn"],
@@ -3676,6 +3677,7 @@ function renderFontes() {
       <tr><td><code>atualiza_sicor.py</code></td><td>Safra (SICOR) → data/safra.json</td></tr><tr><td><code>atualiza_risco.py</code></td><td>SCR.data e IF.data → data/risco.json</td></tr>
       <tr><td><code>atualiza_posicao.py</code></td><td>IF.data e Cosif por trimestre → data/posicao.json</td></tr><tr><td><code>atualiza_historico.py</code></td><td>IF.data por semestre desde dez/20 (evolução anual da Ficha) → data/historico.json</td></tr><tr><td><code>atualiza_resultados.py</code></td><td>Balancetes, resultado em 12 meses → data/resultados.json</td></tr>
       <tr><td><code>atualiza_clientes.py</code></td><td>Documento 5300 e ranking de reclamações → data/clientes.json</td></tr>
+      <tr><td><code>atualiza_taxas.py</code></td><td>Taxas de juros por modalidade e instituição → data/taxas.json</td></tr>
       <tr><td><code>atualiza_carteira.py</code></td><td>SGS e Cosif (composição e rural) → data/carteira.json</td></tr><tr><td><code>de_para_cooperativas.csv</code></td><td>CNPJ, número, nome curto, sistema e central (${esc(D.meta.depara ? "em uso" : "—")})</td></tr>
       <tr><td><code>incorporacoes.csv</code></td><td>Incorporada, incorporadora, mês e fonte (${D.meta.incorporacoes_aplicadas} aplicadas na base do SICOR)</td></tr></tbody></table></div>`, `Arquivos no <a href="https://github.com/marcelomachado21/dashboard-credito" target="_blank" rel="noopener">repositório do painel no GitHub</a>, pasta scripts. O histórico de cada versão dos dados fica nos commits.`)}
     <div id="stbox"></div>`;
@@ -3683,7 +3685,7 @@ function renderFontes() {
 }
 function blocoStatus(st) {
   const el = $("#stbox"); if (!el || !st || !st.bases) return;
-  const nm = { safra: "Safra (SICOR)", safra_c: "Safra · taxa controlada (SICOR)", safra_l: "Safra · taxa livre (SICOR)", reneg_c: "Renegociações · taxa controlada (SICOR)", reneg_l: "Renegociações · taxa livre (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)", cambio: "Câmbio (PTAX)" };
+  const nm = { safra: "Safra (SICOR)", safra_c: "Safra · taxa controlada (SICOR)", safra_l: "Safra · taxa livre (SICOR)", reneg_c: "Renegociações · taxa controlada (SICOR)", reneg_l: "Renegociações · taxa livre (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)", focus: "Expectativas (Focus)", territorio: "Território (SICOR, por estado e município)", cadastro: "Cadastro de cooperativas (filiação)" , reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual da Ficha (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)", taxas: "Taxas de juros (bancos e financeiras)", cambio: "Câmbio (PTAX)" };
   const rf = (r) => r == null ? "—" : typeof r === "object" ? Object.entries(r).map(([k, v]) => `${k} ${String(v).length === 7 ? ym(v) : dmy(v)}`).join(" · ") : String(r).length === 7 ? ym(r) : dmy(r);
   const cl = { "atualizado": "up", "sem mudança": "flat", "ok": "flat", "falhou": "down", "reprovado": "down", "alerta": "down" };
   const quando = new Date(st.verificado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -3900,6 +3902,191 @@ function clVisao() {
     `<div class="pair"><div><span class="eyebrow">Cooperados · ${ym(T.d[u])}</span><span class="big">${nf(T.t[u] / 1e6, 2)} ${EN() ? "million" : "milhões"}</span><span class="${cls(g)}">${sgn(g)} em 12 meses</span></div><div><span class="eyebrow">Cooperativas com envio</span><span class="big">${nf(T.proc[u], 0)}</span><span>de ${nf(T.esp[u], 0)} esperadas</span></div></div>`
     + tsChart([{ name: "Total", c: css("--grafite"), w: 3, pts: T.d.map((d, j) => ({ d, v: T.t[j] / 1e6 })) }, { name: "Pessoas físicas", c: css("--grafite-2"), w: 1.8, pts: T.d.map((d, j) => ({ d, v: T.pf[j] / 1e6 })) }], { zero: true, fmt: v => nf(v, 1), label: "Cooperados por mês" }),
     `A soma conta mais de uma vez quem é associado a mais de uma cooperativa, por isso fica acima do total anual do Panorama, que conta cada CPF e CNPJ uma vez. Por cooperativa, sistema e central, e com os clientes dos bancos, na aba <a href="#clientes">Cooperados e clientes</a>. ${clLk("coop")}`);
+}
+
+/* ===================== Aba Taxas de juros =====================
+   taxas.json: taxa média de cada banco e financeira por modalidade (Banco Central, "Taxas de juros de operações de crédito").
+   PF e PJ: janelas de 5 dias úteis (a mais recente para o ranking; a primeira de cada mês para a série). Imobiliário: mensal.
+   Sem volume na fonte: o painel compara pela mediana e pela posição (1ª = menor taxa), nunca pela média. Sem crédito rural e sem
+   cooperativas singulares: do cooperativismo só aparecem o Banco Sicoob e o Banco Cooperativo Sicredi (taxas dos bancos, não das cooperativas).
+   Taxa atípica: abaixo de 1/4 ou acima de 4 vezes a mediana da modalidade no período (ex.: conta garantida prefixada do Banco Sicoob,
+   0,06% ao mês em dez/26); aparece com aviso e fica fora de nada (a mediana usa todas as taxas publicadas). */
+let TX = null, TXerr = "", carregandoTX = false;
+function carregaTX() { if (carregandoTX) return; carregandoTX = true; carregar("taxas").then(d => { TX = d; render(); }).catch(e => { TXerr = e.message; render(); }); }
+const txs_ = { seg: "PF", mod: "", per: "ult", jan: "5a", ord: "am", all: false, busca: "" };
+const txSalva = () => { try { localStorage.setItem("taxas-filtros", JSON.stringify({ seg: txs_.seg, mod: txs_.mod, jan: txs_.jan, ord: txs_.ord })); } catch (e) {} };
+const TX_COR = { bb: "#465EFF", caixa: "#005CA9", bradesco: "#CC092F", itau: "#EC7000", santander: "#EC0000", nubank: "#820AD1", inter: "#FF7A00", c6: "#2B2F33",
+  mercadopago: "#00A6E0", btg: "#0B2A5B", bancosicoob: "#00AE9D", bancosicredi: "#3FA110" };
+const TX_GRUPO = { top5: "5 maiores bancos", digitais: "Bancos digitais", sicoob: "Banco Sicoob", sicredi: "Banco Sicredi" };
+const txCor = (i) => cor(TX_COR[i.k] || "#8A9097");
+const txModNome = (m) => `${m.nome}${m.idx && m.idx !== "—" ? " · " + m.idx.replace("Pós-fixado referenciado em ", "pós, ").replace("Prefixado", "prefixado") : ""}`;
+const txModKey = (m) => `${m.seg}|${m.nome}|${m.idx}`;
+// nome curto para rótulos de gráfico (até ~28 caracteres): o indexador só aparece quando a modalidade tem mais de um
+const TX_CURTO = [[/^Adiantamento sobre contratos de câmbio/, "ACC"], [/^Antecipação de faturas de cartão/, "Antecipação de cartão"], [/^Aquisição de outros bens/, "Outros bens"], [/^Aquisição de veículos/, "Veículos"],
+  [/^Arrendamento mercantil de veículos/, "Leasing de veículos"], [/^Capital de giro com prazo até 365/, "Giro até 1 ano"], [/^Capital de giro com prazo superior a 365/, "Giro acima de 1 ano"], [/^Cartão de crédito - parcelado/, "Cartão parcelado"],
+  [/^Cartão de crédito - rotativo/, "Cartão rotativo"], [/^Crédito pessoal consignado INSS/, "Consignado INSS"], [/^Crédito pessoal consignado privado/, "Consignado privado"], [/^Crédito pessoal consignado público/, "Consignado público"],
+  [/^Crédito pessoal não consignado/, "Pessoal não consignado"], [/^Cheque especial/, "Cheque especial"], [/^Conta garantida/, "Conta garantida"], [/^Desconto de cheques/, "Desconto de cheques"], [/^Desconto de duplicatas/, "Duplicatas"], [/^Vendor/, "Vendor"], [/^Financiamento imobiliário com taxas de mercado/, "Imobiliário, mercado"], [/^Financiamento imobiliário com taxas reguladas/, "Imobiliário, regulado"]];
+const txIdxC = (i) => i === "Prefixado" ? "pré" : i.replace("Pós-fixado referenciado em ", "").replace("juros flutuantes", "pós").replace("moeda estrangeira", "pós");
+const txModCurto = (m) => { const b = (TX_CURTO.find(([r]) => r.test(m.nome)) || [, m.nome])[1], v = TX.mods.filter(x => x.ativa !== false && x.seg === m.seg && x.nome === m.nome).length;
+  return v > 1 || m.nome.startsWith("Financiamento imobiliário") ? `${b} ${txIdxC(m.idx)}` : b; };
+const txDd = (iso) => { const [y, mm, d] = iso.split("-"); return EN() ? `${MES_EN[+mm - 1]} ${+d}` : `${d}/${mm}`; };
+const txJan = (a, b) => EN() ? `${txDd(a)} to ${txDd(b)}, ${b.slice(0, 4)}` : `${txDd(a)} a ${dmy(b)}`;
+const txAa = (am) => am == null ? null : (Math.pow(1 + am / 100, 12) - 1) * 100;          // só para a série; no ranking vale o ao ano publicado
+const txAm = (v) => v == null ? "—" : nf(v, 2);
+const txPer = (m) => m.fonte === "M" ? ym(TX.meta.imob) : txJan(TX.meta.ult[0], TX.meta.ult[1]);
+const txLk = () => `<a href="${esc(TX.meta.url)}" target="_blank" rel="noopener">Taxas de juros de operações de crédito, Banco Central</a>`;
+// instituição do filtro comum: conglomerado (bancos grandes, vários CNPJ) ou o próprio CNPJ de 8 dígitos
+const txIdF = (i) => i.id || i.c;
+const txDoFiltro = () => INSTG ? TX.inst.map((x, k) => [x, k]).filter(([x]) => txIdF(x) === INSTG).map(([, k]) => k) : [];
+const txModIx = () => { const L = TX.mods.map((m, j) => [m, j]).filter(([m]) => m.seg === txs_.seg && m.ativa !== false); const a = L.find(([m]) => txModKey(m) === txs_.mod);
+  return a ? a[1] : (L.find(([m]) => m.idx === "Prefixado" && (txs_.seg === "PF" ? /^Cheque especial/ : /^Capital de giro com prazo superior/).test(m.nome)) || L[0])[1]; };
+const txMesIx = (m) => TX.meta.meses.indexOf(m);
+// taxas de um período: período "ult" = a lista publicada (ordem do BC); um mês = a série daquele mês, ordenada
+function txLista(j, per = txs_.per) {
+  if (per === "ult") return (TX.ult[j] || []).map(([i, am, aa], k) => ({ i, am, aa, p: k + 1 }));
+  const k = txMesIx(per), L = (TX.s[j] || []).map(([i, a, v]) => ({ i, am: k >= a && k < a + v.length ? v[k - a] : null })).filter(x => x.am != null).sort((x, y) => x.am - y.am);
+  let p = 0; return L.map((x, n) => ({ ...x, aa: txAa(x.am), p: n && x.am === L[n - 1].am ? p : (p = n + 1) }));
+}
+const txSerie = (j, i) => { const r = (TX.s[j] || []).find(x => x[0] === i); return r ? TX.meta.meses.map((d, k) => ({ d, v: k >= r[1] && k < r[1] + r[2].length ? r[2][k - r[1]] : null })) : []; };
+const txQuant = (j, q) => TX.meta.meses.map((d, k) => ({ d, v: quant((TX.s[j] || []).map(([, a, v]) => k >= a && k < a + v.length ? v[k - a] : null), q) }));
+const txPctl = (L, x) => L.length > 1 ? (x.p - 1) / (L.length - 1) * 100 : 0;      // 0 = menor taxa da modalidade
+const txAtip = (v, med) => v != null && med ? v < med / 4 || v > med * 4 : false;
+const txMesAnt = (per) => { const u = per === "ult" ? TX.meta.ult[0].slice(0, 7) : per; const m = backM(u, 12); return TX.meta.meses.includes(m) ? m : null; };
+function txValAnt(j, i, per) { const m = txMesAnt(per); if (!m) return null; const k = txMesIx(m), r = (TX.s[j] || []).find(x => x[0] === i); return r && k >= r[1] && k < r[1] + r[2].length ? r[2][k - r[1]] : null; }
+const txNomeI = (i) => TX.inst[i].curto;
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-txseg],[data-txjan],[data-txord],#txmore"); if (!b) return;
+  if (b.dataset.txseg) { txs_.seg = b.dataset.txseg; txs_.mod = ""; txs_.per = "ult"; }
+  if (b.dataset.txjan) txs_.jan = b.dataset.txjan;
+  if (b.dataset.txord) txs_.ord = b.dataset.txord;
+  if (b.id === "txmore") txs_.all = !txs_.all;
+  txSalva(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+document.addEventListener("change", (ev) => { const id = ev.target.id; if (id !== "txmod" && id !== "txper") return;
+  if (id === "txmod") { txs_.mod = ev.target.value; txs_.per = "ult"; } else txs_.per = ev.target.value;
+  txSalva(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+document.addEventListener("input", (ev) => { if (ev.target.id === "txbusca") { txs_.busca = ev.target.value; txRank(); } });
+let txRankF = null; const txRank = () => txRankF && txRankF();
+// dispersão de uma modalidade: cada instituição é um ponto na régua de taxas; faixa entre o 1º e o 3º quartil e a mediana
+function txRegua(L, o = {}) {
+  if (!L.length) return `<p class="empty">Sem taxas neste período.</p>`;
+  const W = 640, T = 18, H = o.h || 150, Lm = 14, R2 = 14, base = 74, vs = L.map(x => x.am), cap = quant(vs, 0.97) * 1.15, mx = Math.max(cap, ...L.filter(x => x.dest).map(x => x.am));
+  const tk = ticks(0, mx, 5), hi = tk[tk.length - 1], X = (v) => Lm + (W - Lm - R2) * Math.min(v, hi) / hi;
+  const q1 = quant(vs, 0.25), md = median(vs), q3 = quant(vs, 0.75);
+  let g = tk.map(t => `<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${base + 12}"/><text x="${X(t)}" y="${base + 26}" text-anchor="middle">${nf(t, t < 10 ? 1 : 0)}%</text>`).join("");
+  g += `<rect x="${X(q1)}" y="${base - 26}" width="${Math.max(2, X(q3) - X(q1))}" height="34" rx="4" fill="var(--panel)" stroke="var(--line)"/><line x1="${X(md)}" x2="${X(md)}" y1="${base - 30}" y2="${base + 12}" stroke="var(--ink)" stroke-width="2"/><text x="${X(md)}" y="${T - 4}" text-anchor="middle" class="lbl-strong">mediana ${txAm(md)}%</text>`;
+  const sem = L.filter(x => !x.dest), dst = L.filter(x => x.dest).sort((a, b) => a.am - b.am);
+  sem.forEach((x, k) => { g += `<circle cx="${X(x.am)}" cy="${base - 9 + (k % 3 - 1) * 7}" r="3.2" fill="${css("--grafite-2")}" fill-opacity="0.55"><title>${esc(txNomeI(x.i))}: ${txAm(x.am)}% a.m. · ${x.p}ª</title></circle>`; });
+  const lab = []; dst.forEach(x => { const cx = X(x.am); let ly = H - 30; while (lab.some(l => Math.abs(l.x - cx) < 74 && l.y === ly)) ly -= 14; if (ly < base + 34) ly = H - 30; lab.push({ x: cx, y: ly });
+    g += `<line x1="${cx}" x2="${cx}" y1="${base - 9}" y2="${ly - 10}" stroke="${x.c}" stroke-width="1" stroke-dasharray="2 2"/><circle cx="${cx}" cy="${base - 9}" r="${x.sel ? 7 : 5.5}" fill="${x.c}" stroke="${x.sel ? "var(--ink)" : "var(--bg)"}" stroke-width="2"><title>${esc(txNomeI(x.i))}: ${txAm(x.am)}% a.m. · ${x.p}ª de ${L.length}</title></circle>
+      <text x="${Math.min(W - 60, Math.max(30, cx))}" y="${ly}" text-anchor="middle" class="${x.sel ? "lbl-strong" : ""}" style="fill:${x.c}">${esc(x.lbl || txNomeI(x.i))}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H + 8}" role="img" aria-label="${esc(o.label || "Dispersão das taxas")}">${g}</svg>`;
+}
+function renderTaxas() {
+  if (!precisa(["taxas"])) { esperando(TXerr ? "As taxas de juros não carregaram. Recarregue a página." : "Carregando as taxas de juros…"); return; }
+  cid = 0;
+  const j = txModIx(), m = TX.mods[j], perOk = txs_.per === "ult" || (m.fonte === "D" && TX.meta.jan[txs_.per]) || (m.fonte === "M" && TX.meta.meses.includes(txs_.per));
+  if (!perOk) txs_.per = "ult";
+  const mods = TX.mods.map((x, k) => [x, k]).filter(([x]) => x.seg === txs_.seg && x.ativa !== false).sort((a, b) => txModNome(a[0]).localeCompare(txModNome(b[0]), "pt-BR"));
+  const pers = TX.meta.meses.slice(-37).reverse().filter(d => m.fonte === "M" || TX.meta.jan[d]);
+  const lista = TX.inst.map((x, k) => ({ id: txIdF(x), curto: x.curto, nome: x.n, k })).filter((x, n, a) => a.findIndex(y => y.id === x.id) === n);
+  $("#filters").innerHTML = `<div class="frow"><div class="fgroup"><span class="flabel">Segmento</span><div class="seg">${[["PF", "Pessoa física"], ["PJ", "Pessoa jurídica"]].map(([k, n]) => `<button type="button" data-txseg="${k}" aria-pressed="${txs_.seg === k}">${n}</button>`).join("")}</div></div>
+    <label class="fgroup"><span class="flabel">Modalidade</span><select id="txmod" class="sel">${mods.map(([x, k]) => `<option value="${esc(txModKey(x))}"${k === j ? " selected" : ""}>${esc(txModNome(x))}</option>`).join("")}</select></label>
+    <label class="fgroup"><span class="flabel">Período do ranking</span><select id="txper" class="sel"><option value="ult"${txs_.per === "ult" ? " selected" : ""}>${m.fonte === "M" ? "Último mês" : "Última semana"} · ${esc(txPer(m))}</option>${pers.filter(d => m.fonte === "D" || d !== TX.meta.imob).map(d => `<option value="${d}"${txs_.per === d ? " selected" : ""}>${m.fonte === "M" ? ym(d) : `${ym(d)} · ${txJan(TX.meta.jan[d][0], TX.meta.jan[d][1])}`}</option>`).join("")}</select></label>
+    ${seletorInst(lista, { ph: "Todas · destaque do Banco Sicoob" })}</div>`;
+  $("#stamp").textContent = `Taxas de juros ${txJan(TX.meta.ult[0], TX.meta.ult[1])} · imobiliário ${ym(TX.meta.imob)}`;
+  try { $("#view").innerHTML = txCorpo(j, m); txRank(); }
+  catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
+}
+function txCorpo(j, m) {
+  const per = txs_.per, L = txLista(j, per), N = L.length, vs = L.map(x => x.am), md = median(vs), q1 = quant(vs, 0.25), q3 = quant(vs, 0.75);
+  const perTxt = per === "ult" ? txPer(m) : m.fonte === "M" ? ym(per) : txJan(TX.meta.jan[per][0], TX.meta.jan[per][1]);
+  const fI = txDoFiltro(), selI = fI.length ? fI : [], achou = selI.filter(i => L.some(x => x.i === i));
+  const nUlt = (i) => TX.mods.reduce((a, _, k) => a + ((TX.ult[k] || []).some(x => x[0] === i) ? 1 : 0), 0);
+  const foco = fI.length ? (achou[0] ?? fI.slice().sort((a, b) => nUlt(b) - nUlt(a))[0]) : TX.inst.findIndex(x => x.k === "bancosicoob");
+  const eDest = (x) => !!TX.inst[x.i].g || selI.includes(x.i);
+  const LL = L.map(x => ({ ...x, c: selI.includes(x.i) && !TX.inst[x.i].g ? css("--ink") : txCor(TX.inst[x.i]), dest: eDest(x), sel: selI.includes(x.i) }));
+  const ach = (k) => LL.filter(x => TX.inst[x.i].k === k);
+  const um = (i) => LL.find(x => x.i === i);
+  const pos = (x) => x ? `${x.p}ª de ${N}` : "não informou";
+  const dMd = (x) => x && md ? x.am - md : null;
+  // indicadores
+  const kSic = ach("bancosicoob")[0], kSic2 = ach("bancosicredi")[0], t5 = LL.filter(x => TX.inst[x.i].g === "top5"), dg = LL.filter(x => TX.inst[x.i].g === "digitais"), menor = LL[0];
+  const box = (n, x, extra) => kpiBox(esc(n), x ? txAm(x.am) : "—", x ? "% a.m." : "", x ? `${pos(x)} · ${sgn(dMd(x), 2, " p.p.")} da mediana` : "sem taxa no período", x ? cls(-(dMd(x) ?? 0)) : "flat", x ? `${nf(x.aa, 2)}% a.a.${txAtip(x.am, md) ? " · ⚠ taxa atípica" : ""}${extra || ""}` : "");
+  const fx = achou.length && !["sicoob", "sicredi"].includes(TX.inst[achou[0]].g) ? um(achou[0]) : null;
+  const kp = `<div class="kpis">${kpiBox("Mediana do mercado", txAm(md), "% a.m.", `${N} instituições`, "flat", `${nf(txAa(md), 2)}% a.a. equivalente · faixa central ${txAm(q1)} a ${txAm(q3)}`)}
+    ${fx ? box(TX.inst[fx.i].curto, fx) : ""}${box("Banco Sicoob", kSic)}${box("Banco Sicredi", kSic2)}
+    ${kpiBox("5 maiores bancos", t5.length ? txAm(median(t5.map(x => x.am))) : "—", t5.length ? "% a.m." : "", t5.length ? `mediana de ${t5.length} ${t5.length === 1 ? "taxa" : "taxas"} do grupo` : "nenhum informou", "flat", t5.length ? `de ${txAm(t5[0].am)} (${esc(txNomeI(t5[0].i))}) a ${txAm(t5[t5.length - 1].am)}` : "")}
+    ${kpiBox("Menor taxa", menor ? txAm(menor.am) : "—", menor ? "% a.m." : "", menor ? esc(txNomeI(menor.i)) : "", "flat", menor ? `maior: ${txAm(LL[N - 1].am)} (${esc(txNomeI(LL[N - 1].i))})` : "")}</div>`;
+  const avs = LL.filter(x => x.dest && txAtip(x.am, md));
+  const aviso = avs.length ? `<div class="aviso"><b>Taxa atípica.</b> ${avs.map(x => `${esc(txNomeI(x.i))}: ${txAm(x.am)}% ao mês, contra a mediana de ${txAm(md)}%`).join("; ")}. O valor é o publicado pelo Banco Central, mas fica muito longe das demais instituições e pode refletir poucas operações no período ou um registro com condição especial. Use com cautela.</div>` : "";
+  const falta = INSTG && !fI.length ? faixaInst({ i: null, falta: "sem taxa nesta base: cooperativas singulares e instituições que não informam taxas ao Banco Central ficam de fora", mostra: "o mercado com o Banco Sicoob em destaque" })
+    : fI.length && !achou.length ? faixaInst({ i: null, falta: `sem taxa publicada em ${txModNome(m)} no período`, mostra: "o mercado com o Banco Sicoob em destaque" }) : "";
+  // ranking dos destacados com a mediana
+  const dest = LL.filter(x => x.dest).map(x => ({ name: `${x.p}ª · ${txNomeI(x.i)}`.slice(0, 32), v: x.am, c: x.c, sel: x.sel || TX.inst[x.i].k === "bancosicoob", lbl: `${txAm(x.am)}%${txAtip(x.am, md) ? " ⚠" : ""}` }));
+  const g1 = block("Destaques contra a mediana", `% ao mês · ${esc(perTxt)}`, hbars(dest.concat([{ name: `Mediana · ${N} instituições`, v: md, c: css("--grafite"), sel: true, lbl: `${txAm(md)}%` }]).sort((a, b) => a.v - b.v), { L: 210, rowH: 23, fmt: v => nf(v, 2), label: "Taxas dos destaques" }),
+    `Posição no ranking do Banco Central (1ª = menor taxa). 5 maiores bancos, digitais, Banco Sicoob e Banco Sicredi, com todos os CNPJ do grupo que informaram taxa. ${txLk()}`);
+  const g2 = block(`Dispersão · ${esc(txModNome(m))}`, `Cada ponto é uma instituição · % ao mês · ${esc(perTxt)}`, txRegua(LL.map(x => ({ ...x, lbl: x.dest ? txNomeI(x.i).replace(/ (Financiamentos|Holding|Consignado|Unibanco)$/, "") : "" })), { label: "Dispersão das taxas" }),
+    `Faixa cinza: metade central das instituições (do 1º ao 3º quartil). Taxas acima de ${nf(quant(vs, 0.97) * 1.15, 1)}% ficam encostadas na borda direita.`);
+  // evolução
+  const nJ = { "2a": 25, "5a": 61, "tudo": 1e4 }[txs_.jan] || 61, corta = (p) => p.slice(-nJ);
+  const linhas = [{ name: "Mediana", pts: corta(txQuant(j, 0.5)), c: css("--grafite"), w: 3 }, { name: "1º quartil", pts: corta(txQuant(j, 0.25)), c: css("--grafite-2"), w: 1.2, dash: "3 3" }, { name: "3º quartil", pts: corta(txQuant(j, 0.75)), c: css("--grafite-2"), w: 1.2, dash: "3 3" }];
+  const iSic = TX.inst.findIndex(x => x.k === "bancosicoob"), iSic2 = TX.inst.findIndex(x => x.k === "bancosicredi");
+  [[iSic, "Banco Sicoob"], [iSic2, "Banco Sicredi"]].concat(achou.filter(i => i !== iSic && i !== iSic2).slice(0, 2).map(i => [i, txNomeI(i)])).forEach(([i, n]) => { const p = corta(txSerie(j, i)); if (p.some(x => x.v != null)) linhas.push({ name: n, pts: p, c: selI.includes(i) && !TX.inst[i].g ? css("--ink") : txCor(TX.inst[i]), w: 2.4 }); });
+  const segJ = `<div class="seg" style="margin:0 0 8px">${[["2a", "2 anos"], ["5a", "5 anos"], ["tudo", `desde ${TX.meta.desde.slice(0, 4)}`]].map(([k, n]) => `<button type="button" data-txjan="${k}" aria-pressed="${txs_.jan === k}">${n}</button>`).join("")}</div>`;
+  const ev = block(`Evolução · ${esc(txModNome(m))}`, `% ao mês · ${m.fonte === "M" ? "mensal" : "semana inicial de cada mês"}`, segJ + tsChart(linhas, { fmt: v => nf(v, v < 10 ? 2 : 1), unit: "%", h: 270, label: "Evolução das taxas" }),
+    `${m.fonte === "M" ? "Taxa média do mês." : "Primeira janela de 5 dias úteis que começa em cada mês."} Mediana e quartis de todas as instituições que informaram taxa no período. Linha que some: a instituição não informou taxa naquele mês. ${txLk()}`);
+  const pctS = (i) => corta(TX.meta.meses.map(d => { const Lm = txLista(j, d), x = Lm.find(y => y.i === i); return { d, v: x ? txPctl(Lm, x) : null }; }));
+  const lp = [[iSic, "Banco Sicoob"], [iSic2, "Banco Sicredi"]].concat(achou.filter(i => i !== iSic && i !== iSic2).slice(0, 1).map(i => [i, txNomeI(i)])).map(([i, n]) => ({ name: n, pts: pctS(i), c: selI.includes(i) && !TX.inst[i].g ? css("--ink") : txCor(TX.inst[i]), w: 2.4 })).filter(l => l.pts.some(p => p.v != null));
+  const evp = block("Posição relativa no ranking", `Percentil da taxa · 0 = menor taxa, 100 = maior · ${m.fonte === "M" ? "mensal" : "semana inicial de cada mês"}`, lp.length ? tsChart(lp, { fmt: v => nf(v, 0), h: 270, label: "Percentil no ranking" }) : `<p class="empty">Banco Sicoob e Banco Sicredi não informam taxa nesta modalidade.</p>`,
+    "Mede onde a instituição fica entre as que informaram taxa no mesmo período, sem depender do nível dos juros. Abaixo de 50: mais barata que a metade do mercado.");
+  // quadro da instituição em todas as modalidades
+  const qI = foco >= 0 ? foco : iSic, qN = txNomeI(qI);
+  const linQ = TX.mods.map((x, k) => { const Lk = txLista(k, "ult"), y = Lk.find(z => z.i === qI); if (!y) return null; const mk = median(Lk.map(z => z.am)), a = txValAnt(k, qI, "ult");
+    return { k, m: x, am: y.am, aa: y.aa, p: y.p, n: Lk.length, md: mk, d: y.am - mk, dr: mk ? (y.am / mk - 1) * 100 : null, pc: txPctl(Lk, y), v12: a == null ? null : y.am - a, at: txAtip(y.am, mk) }; }).filter(Boolean)
+    .sort((a, b) => a.m.seg.localeCompare(b.m.seg) || txModCurto(a.m).localeCompare(txModCurto(b.m), "pt-BR"));
+  const qCor = TX.inst[qI]?.g ? txCor(TX.inst[qI]) : css("--ink");
+  const qd = linQ.length ? `<div class="grid2">${block(`${esc(qN)} contra a mediana`, `% acima (+) ou abaixo (−) da mediana de cada modalidade · período mais recente`, divergingBars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.dr, c: x.dr <= 0 ? cor("#1B7A3E") : cor("#B42318"), sel: x.k === j })), { L: 190, rowH: 22, label: "Distância da mediana" }),
+      `Verde: taxa abaixo da mediana do mercado. Vermelho: acima. Barras cortadas em ±80%. ${linQ.some(x => x.at) ? "⚠ marca taxa atípica." : ""}`)}
+    ${block(`Posição de ${esc(qN)} por modalidade`, "Percentil · 0 = menor taxa do mercado", hbars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.pc, c: qCor, sel: x.k === j, lbl: `${x.p}ª/${x.n}${x.at ? " ⚠" : ""}` })), { L: 220, rowH: 22, fmt: v => nf(v, 0), label: "Percentil por modalidade" }), "Rótulo: posição e número de instituições que informaram taxa.")}</div>
+    <section class="block"><header><div class="eyebrow">Período mais recente de cada modalidade · ${esc(txPer({ fonte: "D" }))} · imobiliário ${ym(TX.meta.imob)}</div><h3>Quadro de ${esc(qN)} em todas as modalidades</h3></header>
+    <div class="tbl-wrap"><table><thead><tr><th>Modalidade</th><th class="num">% a.m.</th><th class="num">% a.a.</th><th class="num">Posição</th><th class="num">Mediana</th><th class="num">Distância, p.p.</th><th class="num">12 meses, p.p.</th></tr></thead><tbody>
+    ${linQ.map(x => `<tr${x.k === j ? ' class="selp"' : ""}><td>${esc(txModNome(x.m))}<small>${x.m.seg === "PF" ? "Pessoa física" : "Pessoa jurídica"}${x.m.fonte === "M" ? " · mensal" : ""}</small></td><td class="num"><b>${txAm(x.am)}</b>${x.at ? " ⚠" : ""}</td><td class="num">${nf(x.aa, 2)}</td><td class="num">${x.p}ª de ${x.n}</td><td class="num">${txAm(x.md)}</td><td class="num ${cls(-x.d)}">${sgn(x.d, 2, "")}</td><td class="num ${cls(-(x.v12 ?? 0))}">${x.v12 == null ? "—" : sgn(x.v12, 2, "")}</td></tr>`).join("")}</tbody></table></div>
+    <div class="meta">Distância: taxa da instituição menos a mediana do mercado, em pontos percentuais ao mês. 12 meses: diferença para a taxa da instituição na semana inicial do mesmo mês do ano anterior (no imobiliário, o mesmo mês do ano anterior). ${linQ.some(x => x.at) ? "⚠ taxa atípica: abaixo de um quarto ou acima de quatro vezes a mediana. " : ""}${txLk()}</div></section>`
+    : `<p class="empty">${esc(qN)} não informou taxa em nenhuma modalidade no período mais recente.</p>`;
+  const tab = txTabela(j, m, LL, md, per, perTxt);
+  const inst = fI.length && achou.length ? faixaInst({ i: { curto: TX.inst[achou[0]].curto, nome: TX.inst[achou[0]].n }, kpis: "", meta: `${esc(txModNome(m))}: ${txAm(um(achou[0]).am)}% ao mês, ${pos(um(achou[0]))}, ${sgn(dMd(um(achou[0])), 2, " p.p.")} da mediana. ${achou.length > 1 ? `${achou.length} CNPJ do grupo informaram taxa nesta modalidade.` : ""}` }) : "";
+  return `<div><div class="eyebrow">${m.fonte === "M" ? "Taxa média mensal" : "Janela de 5 dias úteis"} · ${esc(perTxt)}${tagNovo(TX.meta.novo_desde)}</div><h2>Taxas de juros · ${esc(txModNome(m))}</h2>
+    <p class="lede">Taxa média cobrada por bancos e financeiras, como publicada pelo Banco Central, com a posição de cada instituição e a distância da mediana. A fonte não traz volume nem crédito rural, e do cooperativismo só aparecem o Banco Sicoob e o Banco Sicredi.</p></div>
+    ${falta}${inst}${kp}${aviso}<div class="grid2">${g1}${g2}</div><div class="grid2">${ev}${evp}</div>${qd}${tab}${txNotas()}`;
+}
+function txTabela(j, m, LL, md, per, perTxt) {
+  const lin = LL.map(x => { const a = txValAnt(j, x.i, per); return { ...x, curto: txNomeI(x.i), nome: TX.inst[x.i].n, id: txIdF(TX.inst[x.i]), d: md ? x.am - md : null, a, v12: a == null ? null : x.am - a, grp: TX_GRUPO[TX.inst[x.i].g] || "" }; });
+  txRankF = () => {
+    const el = $("#txrank"); if (!el) return;
+    const q = txs_.busca.trim().toLowerCase(), ativo = document.activeElement?.id === "txbusca", key = ["am", "v12"].includes(txs_.ord) ? txs_.ord : "am";
+    const L = lin.filter(x => !q || (x.curto + " " + x.nome + " " + TX.inst[x.i].c).toLowerCase().includes(q)).sort((a, b) => key === "am" ? a.am - b.am : (a.v12 ?? 1e9) - (b.v12 ?? 1e9));
+    const sh = txs_.all || q ? L : L.slice(0, 25), ma = txMesAnt(per);
+    el.innerHTML = `<header><div class="eyebrow">${esc(txModNome(m))} · ${L.length} instituições · ${esc(perTxt)}</div><h3>Ranking completo da modalidade</h3></header>
+      <div class="rank-tools"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${[["am", "Taxa"], ["v12", "Variação em 12 meses"]].map(([k, n]) => `<button type="button" data-txord="${k}" aria-pressed="${key === k}">${n}</button>`).join("")}</div></div>
+      <input id="txbusca" type="search" placeholder="Buscar por nome ou CNPJ" value="${esc(txs_.busca)}" aria-label="Buscar instituição"></div>
+      <div class="tbl-wrap"><table><thead><tr><th class="num">Posição</th><th>Instituição</th><th class="num">% a.m.</th><th class="num">% a.a.</th><th class="num">Mediana, p.p.</th><th class="num">${ma ? ym(ma) : "Um ano antes"}</th><th class="num">12 meses, p.p.</th></tr></thead><tbody>
+      ${pinaLinha(L, sh, x => x.sel, (x, k, c) => `<tr${c || x.sel ? ` class="${c || "selp"}"` : ""}><td class="num">${x.p}ª</td><td><div class="inst-name"><span class="dot" style="background:${x.dest ? x.c : css("--grafite-2")}"></span><span>${P && P.inst.some(y => y.id === x.id) ? linkFicha(x.id, esc(x.curto)) : esc(x.curto)}<small>${esc(x.nome)}${x.grp ? " · " + esc(x.grp) : ""}</small></span></div></td>
+        <td class="num"><b>${txAm(x.am)}</b>${txAtip(x.am, md) ? " ⚠" : ""}</td><td class="num">${nf(x.aa, 2)}</td><td class="num ${cls(-(x.d ?? 0))}">${sgn(x.d, 2, "")}</td><td class="num">${txAm(x.a)}</td><td class="num ${cls(-(x.v12 ?? 0))}">${x.v12 == null ? "—" : sgn(x.v12, 2, "")}</td></tr>`)}</tbody></table></div>
+      ${L.length > 25 && !q ? `<button class="linkbtn" id="txmore" type="button">${txs_.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${L.length}`}</button>` : ""}
+      <div class="meta">Posição do Banco Central no período (1ª = menor taxa; nos meses anteriores, calculada pelo painel na mesma regra). Taxa ao ano como publicada; nos meses anteriores, equivalente composta da taxa ao mês. ${ma ? `Comparação com ${m.fonte === "M" ? ym(ma) : `a semana inicial de ${ym(ma)}`}.` : ""} ⚠ taxa atípica: abaixo de um quarto ou acima de quatro vezes a mediana. ${txLk()}</div>`;
+    if (ativo) { const b = $("#txbusca"); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
+  };
+  return `<section class="block" id="txrank"></section>`;
+}
+function txNotas() {
+  return `<section class="block"><header><div class="eyebrow">Fontes e método desta aba</div><h3>Como ler</h3></header><div class="methods">
+    <p><b>Fonte.</b> Taxas de juros de operações de crédito, do Banco Central: a taxa média que cada banco e financeira cobrou em cada modalidade, ponderada pelo valor das próprias operações. Pessoa física e jurídica em janelas de 5 dias úteis (uma janela nova começa a cada dia útil); financiamento imobiliário, por mês. Histórico desde ${ym(TX.meta.desde)}.</p>
+    <p><b>Sem volume.</b> A fonte não diz quanto cada instituição emprestou. Por isso o painel compara pela mediana (a taxa do meio, com metade das instituições acima e metade abaixo) e pela posição, e não calcula média do mercado. A mediana trata um banco pequeno e um grande do mesmo jeito.</p>
+    <p><b>Posição.</b> Ordem crescente da taxa: a 1ª é a menor. No período mais recente, a posição é a do Banco Central. Nos meses anteriores, o painel ordena as taxas do mesmo jeito. O percentil leva a posição para uma escala de 0 a 100, que permite comparar modalidades com números diferentes de instituições.</p>
+    <p><b>Cooperativismo.</b> As cooperativas singulares não entram nesta base. Aparecem o Banco Sicoob e o Banco Cooperativo Sicredi, que são os bancos dos sistemas: as taxas são das operações feitas pelos bancos, não pelas cooperativas.</p>
+    <p><b>Fora da fonte.</b> Crédito rural, BNDES e outros repasses, e as modalidades sem taxa de mercado. Pós-fixado: a taxa depende do indexador (CDI, TR, IPCA ou moeda estrangeira); compare só dentro da mesma modalidade.</p>
+    <p><b>Taxa atípica.</b> Abaixo de um quarto ou acima de quatro vezes a mediana da modalidade no período, marcada com ⚠. O valor é o publicado; pode vir de poucas operações ou de condição especial. Exemplo: a conta garantida prefixada do Banco Sicoob saiu com 0,13% ao mês na semana inicial de nov/26 e 0,06% na de dez/26, quando a mediana do mercado estava perto de 3,8% e 3,5%; na janela de 04 a 10/12/2026, voltou a 1,88%.</p>
+    <p><b>Grupos.</b> 5 maiores bancos e digitais com todos os CNPJ do grupo que informam taxa (ex.: Bradesco, Bradesco Financiamentos e Bradescard). Cada CNPJ tem a própria posição no ranking. O filtro Instituição usa o conglomerado da Ficha.</p>
+  </div></section>`;
 }
 /* ===================== Aba Concentração da carteira ===================== */
 // Maiores devedores (10, 50 e 100) nas notas explicativas das demonstrações financeiras (Central de Demonstrações Financeiras do SFN).
@@ -4254,10 +4441,10 @@ const BASES_ABA_REC = ["risco", "resultados", "posicao", "concentracao", "cadast
 const BASES_ABA = { visao: ["carteira", "risco", "focus", "clientes"], ruralsfn: ["safra", "carteira", "risco"], safra: ["safra", "cadastro"], carteira: ["carteira", "cadastro", "posicao"],
   risco: ["risco", "cadastro"], resultados: ["resultados", "cadastro"], rural: ["carteira", "cadastro"], quadro: ["posicao", "resultados", "cadastro"],
   rankings: ["posicao", "safra", "cadastro"], posicao: ["posicao", "cadastro"], ficha: ["posicao", "resultados", "risco", "carteira", "safra", "historico", "clientes"],
-  clientes: ["clientes", "posicao", "cadastro"],
+  clientes: ["clientes", "posicao", "cadastro"], taxas: ["taxas"],
   consignado: ["risco"], expectativas: ["focus"], territorio: ["territorio"], reneg: ["reneg", "cadastro"], concentracao: ["concentracao"], recuperacao: BASES_ABA_REC, fontes: [] };
 const NOME_BASE = { safra: "Safra (SICOR)", risco: "Qualidade e risco", posicao: "Posicionamento (IF.data)", resultados: "Resultados (balancetes)", carteira: "Carteira (SGS e Cosif)",
-  focus: "Expectativas (Focus)", territorio: "Território (SICOR por município)", cadastro: "Cadastro de cooperativas do BC", reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)" };
+  focus: "Expectativas (Focus)", territorio: "Território (SICOR por município)", cadastro: "Cadastro de cooperativas do BC", reneg: "Renegociações (SICOR)", concentracao: "Concentração (demonstrações financeiras)", historico: "Histórico anual (IF.data)", clientes: "Cooperados e clientes (Documento 5300 e ranking)", taxas: "Taxas de juros (bancos e financeiras)" };
 function alertas() {
   const el = $("#alertas"); if (!el) return;
   const L = [];
@@ -4277,8 +4464,8 @@ function alertas() {
   el.innerHTML = L.map(x => `<div class="aviso">${x}</div>`).join("");
 }
 /* ===================== Roteador ===================== */
-const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco", 5: "resultados", 6: "rural", 7: "quadro", 8: "rankings", 9: "posicao", 10: "ficha", 11: "fontes", 12: "consignado", 13: "expectativas", 14: "territorio", 15: "reneg", 16: "concentracao", 17: "recuperacao", 18: "clientes" };
-const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Visão geral", "Sistema financeiro como um todo, sem filtro de instituição"], [[3, 18, 4, 17, 5, 2, 6, 15, 7, 8, 9, 16, 10], "Avaliação por instituição", "Sistemas, centrais, bancos e cooperativas, com filtro"], [[11], "", ""]];
+const ABA_ID = { 0: "visao", 1: "ruralsfn", 2: "safra", 3: "carteira", 4: "risco", 5: "resultados", 6: "rural", 7: "quadro", 8: "rankings", 9: "posicao", 10: "ficha", 11: "fontes", 12: "consignado", 13: "expectativas", 14: "territorio", 15: "reneg", 16: "concentracao", 17: "recuperacao", 18: "clientes", 19: "taxas" };
+const GRUPOS_ABAS = [[[0, 1, 14, 12, 13], "Visão geral", "Sistema financeiro como um todo, sem filtro de instituição"], [[3, 18, 4, 17, 5, 19, 2, 6, 15, 7, 8, 9, 16, 10], "Avaliação por instituição", "Sistemas, centrais, bancos e cooperativas, com filtro"], [[11], "", ""]];
 /* Menu lateral. No celular, os dois grupos ficam na página e o toque abre o menu no grupo; no computador o menu já vem aberto (a escolha de fechar fica guardada). */
 const MENU = { aberto: false, grp: null };
 const icoM = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -4347,7 +4534,7 @@ function render() {
   const gc = $(".gav-c")?.scrollTop || 0, fo = document.activeElement?.closest?.("#gaveta a")?.getAttribute("href"); menuHTML();
   if ($(".gav-c")) $(".gav-c").scrollTop = gc; if (fo && MENU.aberto) $(`#gaveta a[href="${fo}"]`)?.focus({ preventScroll: true });
   alertas();
-  ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec, clientes: renderClientes })[aba()]();
+  ({ visao: renderVisao, ruralsfn: renderRuralSFN, carteira: renderCarteira, risco: renderRisco, resultados: renderRes, rural: renderRural, quadro: renderQuadro, safra: renderSafra, rankings: renderRankings, posicao: renderPos, ficha: renderFicha, fontes: renderFontes, consignado: renderConsig, expectativas: renderExpect, territorio: renderTerr, reneg: renderReneg, concentracao: renderConc, recuperacao: renderRec, clientes: renderClientes, taxas: renderTaxas })[aba()]();
 }
 addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 { const r0 = render; render = function () { r0(); traduzTela(); }; }
@@ -4359,6 +4546,7 @@ try { Object.assign(ps, JSON.parse(localStorage.getItem("pos-filtros") || "{}"))
 try { Object.assign(qs, JSON.parse(localStorage.getItem("res-filtros") || "{}")); } catch (e) {}
 try { Object.assign(fsel, JSON.parse(localStorage.getItem("ficha") || "{}")); } catch (e) {}
 try { Object.assign(cls_, JSON.parse(localStorage.getItem("clientes-filtros") || "{}")); } catch (e) {}
+try { Object.assign(txs_, JSON.parse(localStorage.getItem("taxas-filtros") || "{}")); } catch (e) {}
 try { Object.assign(cs, JSON.parse(localStorage.getItem("cart-filtros") || "{}")); } catch (e) {}
 try { Object.assign(vg, JSON.parse(localStorage.getItem("visao-filtros") || "{}")); } catch (e) {}
 try { Object.assign(vr, JSON.parse(localStorage.getItem("ruralsfn-filtros") || "{}")); } catch (e) {}

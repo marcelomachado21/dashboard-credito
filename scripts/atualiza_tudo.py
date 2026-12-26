@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Orquestrador da atualização do Dashboard de Crédito.
 
-Roda os cinco scripts numa cópia temporária de site/data, valida cada arquivo que mudou
+Roda os scripts numa cópia temporária de site/data, valida cada arquivo que mudou
 e só então substitui o arquivo publicado. Arquivo reprovado fica como estava (último dado válido).
 Grava site/data/status.json com o resultado de cada base, lido pela aba Fontes e metodologia.
 
@@ -36,6 +36,7 @@ BASES = [  # (arquivo, script, pasta de brutos)
     ("carteira", "atualiza_carteira.py", os.path.join(RAW, "bcb")),
     ("focus", "atualiza_focus.py", os.path.join(RAW, "bcb")),
     ("cambio", "atualiza_cambio.py", os.path.join(RAW, "bcb")),     # PTAX para a chave R$ / US$
+    ("taxas", "atualiza_taxas.py", os.path.join(RAW, "bcb")),       # taxas de juros por modalidade e instituição (janelas de 5 dias úteis e imobiliário mensal)
     ("territorio", "atualiza_territorio.py", os.path.join(RAW, "sicor")),
     ("concentracao", "atualiza_concentracao.py", os.path.join(RAW, "cdsfn")),   # 1ª segunda do mês; usa a posição (universo)
 ]
@@ -162,6 +163,28 @@ def chk_clientes(n, a):
         v = (B.get(k, {}).get("s", {}).get(m["tri"]) or [None])[0]; faixa(v / 1e6 if v else None, lo, hi, f"clientes de {k} (milhões)")
 
 
+def chk_taxas(n, a):
+    """Taxas de juros: períodos não recuam, histórico desde 2012 sem mês faltando, cobertura e faixas plausíveis, Banco Sicoob e Banco Sicredi presentes."""
+    m, am = n["meta"], (a or {}).get("meta", {}); nao_recua(m["ult"][1], (am.get("ult") or [None, None])[1], "janela mais recente das taxas"); nao_recua(m["imob"], am.get("imob"), "mês do imobiliário")
+    if m["meses"][0] != "2012-01": raise AssertionError(f"série começa em {m['meses'][0]}, esperado jan/12")
+    for x, y in zip(m["meses"], m["meses"][1:]):
+        if (int(y[:4]) * 12 + int(y[5:])) - (int(x[:4]) * 12 + int(x[5:])) != 1: raise AssertionError(f"mês faltando entre {x} e {y}")
+    ativas = [j for j, x in enumerate(n["mods"]) if x.get("ativa")]
+    if sum(1 for j in ativas if n["mods"][j]["fonte"] == "D") < 18: raise AssertionError(f"só {sum(1 for j in ativas if n['mods'][j]['fonte'] == 'D')} modalidades PF e PJ no período mais recente")
+    ii = {i for v in n["ult"].values() for i, *_ in v}
+    if len(ii) < 120: raise AssertionError(f"só {len(ii)} instituições no período mais recente")
+    ks = {n["inst"][i]["k"] for i in ii}
+    for k in ("bancosicoob", "bancosicredi", "bb", "caixa", "itau", "bradesco", "santander"):
+        if k not in ks: raise AssertionError(f"{k} sem taxa no período mais recente")
+    med = lambda v: sorted(v)[len(v) // 2]
+    for nome, lo, hi in (("Cheque especial", 3, 20), ("Crédito pessoal consignado INSS", 0.8, 3.5), ("Capital de giro com prazo superior a 365 dias", 0.8, 6)):
+        j = next((j for j in ativas if n["mods"][j]["nome"] == nome and n["mods"][j]["seg"] in ("PF", "PJ") and n["mods"][j]["idx"] == "Prefixado"), None)
+        if j is None: raise AssertionError(f"modalidade {nome} ausente")
+        faixa(med([x[1] for x in n["ult"][str(j)]]), lo, hi, f"mediana de {nome} (% a.m.)")
+    for v in n["ult"].values():
+        if any(not 0 <= x[1] <= 40 for x in v): raise AssertionError("taxa ao mês fora de 0 a 40%")
+
+
 def chk_resultados(n, a):
     nao_recua(n["meta"]["ref"], (a or {}).get("meta", {}).get("ref"), "referência dos balancetes")
     for g in ("sfn", "coop"): faixa(n["agg"][g]["r12"][-1]["roe"], 5, 30, f"ROE 12 meses ({g})")
@@ -238,7 +261,7 @@ def chk_concentracao(n, a):
         raise AssertionError("menos pontos publicados que na versão anterior")
 
 
-CHK = {"clientes": chk_clientes, "reneg_c": lambda n, a: chk_reneg_tx(n, a, "c"), "reneg_l": lambda n, a: chk_reneg_tx(n, a, "l"), "safra_c": lambda n, a: chk_safra_tx(n, a, "c"), "safra_l": lambda n, a: chk_safra_tx(n, a, "l"), "cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
+CHK = {"taxas": chk_taxas, "clientes": chk_clientes, "reneg_c": lambda n, a: chk_reneg_tx(n, a, "c"), "reneg_l": lambda n, a: chk_reneg_tx(n, a, "l"), "safra_c": lambda n, a: chk_safra_tx(n, a, "c"), "safra_l": lambda n, a: chk_safra_tx(n, a, "l"), "cambio": chk_cambio, "historico": chk_historico, "concentracao": chk_concentracao, "reneg": chk_reneg, "focus": chk_focus, "territorio": chk_territorio, "safra": chk_safra, "risco": chk_risco, "posicao": chk_posicao, "resultados": chk_resultados, "carteira": chk_carteira}
 
 # ---------------- estabilidade: um dado já publicado não pode mudar muito de uma rodada para outra ----------------
 # Pega pontos que já existiam na versão publicada (meses passados, contagem de filiadas por grupo) e compara com a
@@ -273,6 +296,12 @@ def pontos(nome, d):
         for b in d.get("bancos", []):
             if b.get("id"):
                 for t, v in b["s"].items(): P[("clientes", b["k"], t)] = v[0]
+    elif nome == "taxas":           # mediana de cada modalidade em cada mês já fechado (o mês corrente ainda pode ganhar a janela inicial)
+        ms = d.get("meta", {}).get("meses", [])
+        for j, L in d.get("s", {}).items():
+            for k, mm in enumerate(ms[:-1]):
+                v = sorted(r[2][k - r[1]] for r in L if r[1] <= k < r[1] + len(r[2]) and r[2][k - r[1]] is not None)
+                if len(v) >= 5: P[("mediana das taxas", d["mods"][int(j)]["seg"] + " " + d["mods"][int(j)]["nome"] + " " + d["mods"][int(j)]["idx"], mm)] = v[len(v) // 2]
     elif nome == "historico":
         dts = d.get("meta", {}).get("datas", [])
         for g in GRUPOS:

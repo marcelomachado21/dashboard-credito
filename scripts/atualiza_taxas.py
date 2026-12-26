@@ -41,6 +41,11 @@ FIXO = {
     "30680829": ("digitais", "nubank", "Nubank", "C0084693"), "00416968": ("digitais", "inter", "Inter", "C0080996"),
     "31872495": ("digitais", "c6", "C6", "C0084844"), "61348538": ("digitais", "c6", "C6 Consignado", "C0084844"),
     "37679449": ("digitais", "mercadopago", "Mercado Pago (Mercado Crédito)", "C0084820"), "30306294": ("digitais", "btg", "BTG Pactual", "C0080336"),
+    "17298092": ("top5", "itau", "Itaú BBA", "C0080099"), "59461152": ("top5", "itau", "Itaucred", "C0080099"), "61190658": ("top5", "itau", "Itaú Veículos", "C0080099"),
+    "17192451": ("top5", "itau", "Itaucard", "C0080099"), "49925225": ("top5", "itau", "Itauleasing", "C0080099"), "33885724": ("top5", "itau", "Itaú Consignado", "C0080099"),
+    "34098442": ("top5", "itau", "Credicard", "C0080099"), "03012230": ("top5", "itau", "Hipercard", "C0080099"), "59438325": ("top5", "bradesco", "Bradesco Cartões", "C0080075"),
+    "47509120": ("top5", "bradesco", "Bradesco Leasing", "C0080075"), "47193149": ("top5", "santander", "Santander Leasing", "C0080185"), "71371686": ("top5", "santander", "Olé Consignado", "C0080185"),
+    "40429946": ("digitais", "nubank", "Nubank (banco)", "C0084693"),
     "02038232": ("sicoob", "bancosicoob", "Banco Sicoob", "C0080879"), "01181521": ("sicredi", "bancosicredi", "Banco Sicredi", "C0080745"),
 }
 SIGLAS = {"S.A.", "SA", "S/A", "SCFI", "CFI", "BM", "BRB", "BMG", "XP", "CSF", "DM", "HS", "BS2", "BV", "ABC", "BNP", "RCI", "GM", "MUFG", "HSBC", "BBVA", "J.P.", "BTG",
@@ -87,7 +92,7 @@ mods, mix, inst, iix = [], {}, [], {}
 def mod(nome, seg, fonte):
     k = (seg, nome)
     if k not in mix:
-        base, _, idx = nome.partition(" - ")
+        base, _, idx = nome.rpartition(" - ") if " - " in nome else (nome, "", "")
         mix[k] = len(mods); mods.append({"seg": seg, "nome": base.strip(), "idx": idx.strip() or "—", "fonte": fonte, "orig": nome})
     return mix[k]
 def ins(c, n):
@@ -135,7 +140,7 @@ for (j, i), d in S.items():
     ks = sorted(d); a, b = meses.index(ks[0]), meses.index(ks[-1])
     ser.setdefault(str(j), []).append([i, a, [d.get(meses[k]) for k in range(a, b + 1)]])
 for v in ser.values(): v.sort()
-for x in mods: x.pop("orig")
+for j, x in enumerate(mods): x.pop("orig"); x["ativa"] = str(j) in ultj          # sem taxa no período mais recente: modalidade encerrada (ex.: arrendamento de veículos)
 novo_desde = ANT["meta"]["novo_desde"] if ANT and ANT["meta"].get("ult") == list(ult) and ANT["meta"].get("imob") == um else HOJE
 out = {"meta": {"ult": list(ult), "ref": ult[1], "imob": um, "meses": meses, "jan": {m: list(jan[m]) for m in meses if m in jan}, "desde": meses[0],
                 "atualizado": HOJE, "novo_desde": novo_desde, "assinatura": assin, "url": URL,
