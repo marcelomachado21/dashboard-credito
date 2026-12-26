@@ -1,0 +1,140 @@
+{
+ "verificado_em": "2026-12-26T12:27:30+00:00",
+ "forcado": true,
+ "segundos": 2042,
+ "bases": {
+  "safra": {
+   "segundos": 435,
+   "saida": "{\"safra\": \"2026-11-30\", \"instituicoes\": 450, \"kb\": 2454, \"digitais\": [\"BTG Pactual\", \"C6\", \"Inter\"], \"sem_empreendimento\": 0}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "safra_c": {
+   "segundos": 296,
+   "saida": "{\"safra\": \"2026-11-30\", \"instituicoes\": 434, \"kb\": 1903, \"digitais\": [\"BTG Pactual\", \"C6\", \"Inter\"], \"sem_empreendimento\": 0}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "safra_l": {
+   "segundos": 86,
+   "saida": "{\"safra\": \"2026-11-30\", \"instituicoes\": 418, \"kb\": 1614, \"digitais\": [\"BTG Pactual\", \"Inter\"], \"sem_empreendimento\": 0}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 45,
+   "saida": "{\"reneg\": \"2026-11-30\", \"bases\": [\"MP 1.314/2025 / Res. CMN 5.247/2025\", \"MP 1.376/2026 / Res. CMN 5.330 e 5.340/2026\", \"MCR 2-6-7 (Res. CMN 4.883)\", \"MCR 2-6-4 e 2-6-5\", \"MCR 11-1-4\", \"MCR 2-1-9 (Res. CMN 4.883)\", \"Res. CMN 5.123/2024\", \"MCR 10-1-25 (Res. CMN 4.889, 4.905 e 5.075)\", \"MCR 3-3-12 (Re",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "reneg_c": {
+   "segundos": 39,
+   "saida": "{\"reneg_c\": \"2026-11-30\", \"bases\": [\"MP 1.376/2026 / Res. CMN 5.330 e 5.340/2026\", \"MP 1.314/2025 / Res. CMN 5.247/2025\", \"MCR 2-6-4 e 2-6-5\", \"MCR 2-1-9 (Res. CMN 4.883)\", \"MCR 10-1-25 (Res. CMN 4.889, 4.905 e 5.075)\", \"MCR 11-1-4\", \"Res. CMN 5.123/2024\", \"MCR 3-3-12 (Res. CMN 4.883)\"], \"instituico",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "reneg_l": {
+   "segundos": 40,
+   "saida": "{\"reneg_l\": \"2026-11-30\", \"bases\": [\"MP 1.314/2025 / Res. CMN 5.247/2025\", \"MCR 2-6-7 (Res. CMN 4.883)\", \"MP 1.376/2026 / Res. CMN 5.330 e 5.340/2026\", \"MCR 11-1-4\", \"MCR 2-6-4 e 2-6-5\", \"MCR 2-1-9 (Res. CMN 4.883)\", \"Res. CMN 5.123/2024\"], \"instituicoes\": 218, \"kb\": 508}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 378,
+   "saida": "{\"risco\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-09\"}, \"kb\": 1136}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-09"
+   }
+  },
+  "posicao": {
+   "segundos": 222,
+   "saida": "{\"posicao\": \"2026-09\", \"trimestres\": 7, \"instituicoes\": 1083, \"kb\": 3707}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-09"
+  },
+  "historico": {
+   "segundos": 67,
+   "saida": "{\"historico\": \"2026-06\", \"semestres\": 12, \"instituicoes\": 1081, \"kb\": 744}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-06"
+  },
+  "clientes": {
+   "segundos": 142,
+   "saida": "{\"clientes\": \"2026-08\", \"tri\": \"2026T3\", \"cooperativas\": 726, \"bancos\": 121, \"kb\": 401}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-08"
+  },
+  "resultados": {
+   "segundos": 53,
+   "saida": "{\"resultados\": \"2026-09\", \"meses\": 21, \"instituicoes\": 903, \"kb\": 5333}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 79,
+   "saida": "{\"carteira\": {\"sgs\": \"2026-10\", \"cosif\": \"2026-09\"}, \"instituicoes\": 844, \"erros\": [], \"kb\": 967}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": {
+    "sgs": "2026-10",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 9,
+   "saida": "{\"focus\": \"2026-12-18\", \"kb\": 24}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-12-18"
+  },
+  "cambio": {
+   "segundos": 1,
+   "saida": "{\"cambio\": \"2026-12-24\", \"meses\": 95, \"ult\": 5.6779}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-12-24"
+  },
+  "taxas": {
+   "segundos": 145,
+   "saida": "{\"taxas\": \"2026-12-10\", \"imob\": \"2026-11\", \"modalidades\": 29, \"instituicoes\": 282, \"no_ultimo_periodo\": 176, \"linhas\": 135291, \"segundos\": 144, \"kb\": 1056}",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-12-10"
+  },
+  "territorio": {
+   "segundos": 1786,
+   "saida": "{\"territorio\": \"2026-11\", \"ufs_ok\": 27, \"ufs_mantidas\": [], \"linhas\": 1598171}",
+   "verificado": "2026-12-22",
+   "situacao": "atualizado",
+   "ref": "2026-11"
+  },
+  "concentracao": {
+   "segundos": 733,
+   "saida": "concentração: 48 documentos nesta rodada (48 com erro), 48 pendentes, ref 2026-06, 12 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'erro': 16, 'pendente': 323}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'erro': 23, 'pendente': 323",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-06",
+   "alerta": "carga em andamento: 48 documentos ainda não consultados"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2026-12-26",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2026-12-26"
+}
