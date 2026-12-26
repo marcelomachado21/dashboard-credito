@@ -1,0 +1,6 @@
++ mkdir -p out/shots
++ pip install -q playwright
++ python3 -m playwright install --with-deps chromium
++ python3 scripts/teste_ao_vivo.py
+pc erros: [] | stamp: Taxas de juros · 04/12 a 10/12/2026 · imobiliário nov/26 | JANELA DE 5 DIAS ÚTEIS · 04/12 A 10/12/2026 NOVO Taxas de juros · Cheque especial · prefixado  Taxa média cobrada por bancos e financeiras, como publicada pelo Banco Central, com a posição de cada ins
+cel erros: [] | stamp: Taxas de juros · 04/12 a 10/12/2026 · imobiliário nov/26 | JANELA DE 5 DIAS ÚTEIS · 04/12 A 10/12/2026 NOVO Taxas de juros · Cheque especial · prefixado  Taxa média cobrada por bancos e financeiras, como publicada pelo Banco Central, com a posição de cada ins
