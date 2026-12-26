@@ -11,7 +11,7 @@ with sync_playwright() as p:
             pg = br.new_page(viewport={"width": w, "height": h}); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
             pg.goto(B + "index.html" + q); pg.evaluate("(ls) => { localStorage.clear(); for (const k in ls) localStorage.setItem(k, ls[k]); localStorage.setItem('menu-fechado','1'); }", ls)
-            pg.goto(B + "index.html" + q + "#taxas"); pg.wait_for_timeout(5000)
+            pg.goto(B + "index.html" + q + "#taxas"); pg.reload(); pg.wait_for_timeout(5500)
             pg.screenshot(path=f"out/shots/{nome}_{tag}.png", full_page=True)
             print(nome, tag, "erros:", errs[:5], "altura:", pg.evaluate("document.body.scrollHeight"))
             pg.close()

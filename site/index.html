@@ -816,7 +816,7 @@ function barMonthly(series, o = {}) {        // barras agrupadas por mês
 function divergingBars(items, o = {}) {        // barras horizontais de variação, com zero no centro
   const W = 640, rowH = o.rowH || 24, T = 6, L = o.L || 150, R = 70, H = T + items.length * rowH + 18;
   const CAP = 80, cl = (v) => Math.max(-CAP, Math.min(CAP, v));
-  const ext = Math.max(10, ...items.map(i => Math.abs(cl(i.v ?? 0))));
+  const ext = Math.max(10, ...items.map(i => Math.abs(cl(i.v ?? 0)))) * (o.pad || 1);
   const tk = ticks(-ext, ext, 4), mn = tk[0], mx = tk[tk.length - 1];
   const X = (v) => L + (W - L - R) * (v - mn) / (mx - mn);
   let g = tk.map(t => `<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - 18}"/><text x="${X(t)}" y="${H - 4}" text-anchor="middle">${t > 0 ? "+" : ""}${nf(t, 0)}%</text>`).join("");
@@ -3968,17 +3968,19 @@ let txRankF = null; const txRank = () => txRankF && txRankF();
 // dispersão de uma modalidade: cada instituição é um ponto na régua de taxas; faixa entre o 1º e o 3º quartil e a mediana
 function txRegua(L, o = {}) {
   if (!L.length) return `<p class="empty">Sem taxas neste período.</p>`;
-  const W = 640, T = 18, H = o.h || 150, Lm = 14, R2 = 14, base = 74, vs = L.map(x => x.am), cap = quant(vs, 0.97) * 1.15, mx = Math.max(cap, ...L.filter(x => x.dest).map(x => x.am));
+  const W = 640, T = 22, H = o.h || 168, Lm = 14, R2 = 14, base = 78, vs = L.map(x => x.am), cap = quant(vs, 0.97) * 1.15, mx = Math.max(cap, ...L.filter(x => x.lbl).map(x => x.am));
   const tk = ticks(0, mx, 5), hi = tk[tk.length - 1], X = (v) => Lm + (W - Lm - R2) * Math.min(v, hi) / hi;
-  const q1 = quant(vs, 0.25), md = median(vs), q3 = quant(vs, 0.75);
-  let g = tk.map(t => `<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${base + 12}"/><text x="${X(t)}" y="${base + 26}" text-anchor="middle">${nf(t, t < 10 ? 1 : 0)}%</text>`).join("");
-  g += `<rect x="${X(q1)}" y="${base - 26}" width="${Math.max(2, X(q3) - X(q1))}" height="34" rx="4" fill="var(--panel)" stroke="var(--line)"/><line x1="${X(md)}" x2="${X(md)}" y1="${base - 30}" y2="${base + 12}" stroke="var(--ink)" stroke-width="2"/><text x="${X(md)}" y="${T - 4}" text-anchor="middle" class="lbl-strong">mediana ${txAm(md)}%</text>`;
-  const sem = L.filter(x => !x.dest), dst = L.filter(x => x.dest).sort((a, b) => a.am - b.am);
-  sem.forEach((x, k) => { g += `<circle cx="${X(x.am)}" cy="${base - 9 + (k % 3 - 1) * 7}" r="3.2" fill="${css("--grafite-2")}" fill-opacity="0.55"><title>${esc(txNomeI(x.i))}: ${txAm(x.am)}% a.m. · ${x.p}ª</title></circle>`; });
-  const lab = []; dst.forEach(x => { const cx = X(x.am); let ly = H - 30; while (lab.some(l => Math.abs(l.x - cx) < 74 && l.y === ly)) ly -= 14; if (ly < base + 34) ly = H - 30; lab.push({ x: cx, y: ly });
-    g += `<line x1="${cx}" x2="${cx}" y1="${base - 9}" y2="${ly - 10}" stroke="${x.c}" stroke-width="1" stroke-dasharray="2 2"/><circle cx="${cx}" cy="${base - 9}" r="${x.sel ? 7 : 5.5}" fill="${x.c}" stroke="${x.sel ? "var(--ink)" : "var(--bg)"}" stroke-width="2"><title>${esc(txNomeI(x.i))}: ${txAm(x.am)}% a.m. · ${x.p}ª de ${L.length}</title></circle>
-      <text x="${Math.min(W - 60, Math.max(30, cx))}" y="${ly}" text-anchor="middle" class="${x.sel ? "lbl-strong" : ""}" style="fill:${x.c}">${esc(x.lbl || txNomeI(x.i))}</text>`; });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H + 8}" role="img" aria-label="${esc(o.label || "Dispersão das taxas")}">${g}</svg>`;
+  const q1 = quant(vs, 0.25), md = median(vs), q3 = quant(vs, 0.75), jit = [0, -16, 16, -8, 8, -24, 24];
+  let g = tk.map(t => `<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${base + 34}"/><text x="${X(t)}" y="${base + 48}" text-anchor="middle">${nf(t, t < 10 ? 1 : 0)}%</text>`).join("");
+  g += `<rect x="${X(q1)}" y="${base - 32}" width="${Math.max(2, X(q3) - X(q1))}" height="64" rx="6" fill="var(--panel)" stroke="var(--line)"/><line x1="${X(md)}" x2="${X(md)}" y1="${base - 36}" y2="${base + 34}" stroke="var(--ink)" stroke-width="2"/><text x="${X(md)}" y="${T - 6}" text-anchor="middle" class="lbl-strong">mediana ${txAm(md)}%</text>`;
+  L.slice().sort((a, b) => !!a.dest - !!b.dest).forEach((x, k) => { const y = base + jit[k % jit.length] * (x.dest ? 0.5 : 1);
+    g += `<circle cx="${X(x.am)}" cy="${y}" r="${x.lbl ? 7 : x.dest ? 5.5 : 3.6}" fill="${x.dest ? x.c : css("--grafite-2")}" fill-opacity="${x.dest ? 0.95 : 0.5}" stroke="${x.lbl ? "var(--ink)" : "var(--bg)"}" stroke-width="${x.lbl ? 2 : 1.2}"><title>${esc(txNomeI(x.i))}: ${txAm(x.am)}% a.m. · ${x.p}ª de ${L.length}</title></circle>`; });
+  const lab = L.filter(x => x.lbl).sort((a, b) => a.am - b.am), usado = [];
+  lab.forEach(x => { const cx = X(x.am); let ly = H - 18; while (usado.some(u => Math.abs(u.x - cx) < 96 && u.y === ly)) ly -= 15;
+    usado.push({ x: cx, y: ly }); const tx = Math.min(W - 50, Math.max(50, cx));
+    g += `<line x1="${cx}" x2="${tx}" y1="${base + 8}" y2="${ly - 11}" stroke="${x.c}" stroke-width="1"/><text x="${tx}" y="${ly}" text-anchor="middle" class="lbl-strong" style="fill:${x.c}">${esc(x.lbl)} ${txAm(x.am)}%</text>`; });
+  const lg = [...new Map(L.filter(x => x.dest && !x.lbl).map(x => [TX.inst[x.i].k || x.i, { name: txNomeI(x.i).replace(/ (Financiamentos|Holding|Consignado|Leasing|Cartões|BBA|Veículos)$/, ""), c: x.c }])).values()];
+  return `<svg class="chart" viewBox="0 0 ${W} ${H + 6}" role="img" aria-label="${esc(o.label || "Dispersão das taxas")}">${g}</svg>${lg.length ? legend(lg) : ""}`;
 }
 function renderTaxas() {
   if (!precisa(["taxas"])) { esperando(TXerr ? "As taxas de juros não carregaram. Recarregue a página." : "Carregando as taxas de juros…"); return; }
@@ -3989,10 +3991,10 @@ function renderTaxas() {
   const pers = TX.meta.meses.slice(-37).reverse().filter(d => m.fonte === "M" || TX.meta.jan[d]);
   const lista = TX.inst.map((x, k) => ({ id: txIdF(x), curto: x.curto, nome: x.n, k })).filter((x, n, a) => a.findIndex(y => y.id === x.id) === n);
   $("#filters").innerHTML = `<div class="frow"><div class="fgroup"><span class="flabel">Segmento</span><div class="seg">${[["PF", "Pessoa física"], ["PJ", "Pessoa jurídica"]].map(([k, n]) => `<button type="button" data-txseg="${k}" aria-pressed="${txs_.seg === k}">${n}</button>`).join("")}</div></div>
-    <label class="fgroup"><span class="flabel">Modalidade</span><select id="txmod" class="sel">${mods.map(([x, k]) => `<option value="${esc(txModKey(x))}"${k === j ? " selected" : ""}>${esc(txModNome(x))}</option>`).join("")}</select></label>
+    <label class="fgroup"><span class="flabel">Modalidade</span><select id="txmod" class="sel" style="max-width:100%">${mods.map(([x, k]) => `<option value="${esc(txModKey(x))}"${k === j ? " selected" : ""}>${esc(txModNome(x))}</option>`).join("")}</select></label>
     <label class="fgroup"><span class="flabel">Período do ranking</span><select id="txper" class="sel"><option value="ult"${txs_.per === "ult" ? " selected" : ""}>${m.fonte === "M" ? "Último mês" : "Última semana"} · ${esc(txPer(m))}</option>${pers.filter(d => m.fonte === "D" || d !== TX.meta.imob).map(d => `<option value="${d}"${txs_.per === d ? " selected" : ""}>${m.fonte === "M" ? ym(d) : `${ym(d)} · ${txJan(TX.meta.jan[d][0], TX.meta.jan[d][1])}`}</option>`).join("")}</select></label>
     ${seletorInst(lista, { ph: "Todas · destaque do Banco Sicoob" })}</div>`;
-  $("#stamp").textContent = `Taxas de juros ${txJan(TX.meta.ult[0], TX.meta.ult[1])} · imobiliário ${ym(TX.meta.imob)}`;
+  $("#stamp").textContent = `Taxas de juros · ${txJan(TX.meta.ult[0], TX.meta.ult[1])} · imobiliário ${ym(TX.meta.imob)}`;
   try { $("#view").innerHTML = txCorpo(j, m); txRank(); }
   catch (err) { $("#view").innerHTML = `<p class="empty">Não foi possível montar a aba: ${esc(err.message)}</p>`; console.error(err); }
 }
@@ -4014,8 +4016,8 @@ function txCorpo(j, m) {
   const fx = achou.length && !["sicoob", "sicredi"].includes(TX.inst[achou[0]].g) ? um(achou[0]) : null;
   const kp = `<div class="kpis">${kpiBox("Mediana do mercado", txAm(md), "% a.m.", `${N} instituições`, "flat", `${nf(txAa(md), 2)}% a.a. equivalente · faixa central ${txAm(q1)} a ${txAm(q3)}`)}
     ${fx ? box(TX.inst[fx.i].curto, fx) : ""}${box("Banco Sicoob", kSic)}${box("Banco Sicredi", kSic2)}
-    ${kpiBox("5 maiores bancos", t5.length ? txAm(median(t5.map(x => x.am))) : "—", t5.length ? "% a.m." : "", t5.length ? `mediana de ${t5.length} ${t5.length === 1 ? "taxa" : "taxas"} do grupo` : "nenhum informou", "flat", t5.length ? `de ${txAm(t5[0].am)} (${esc(txNomeI(t5[0].i))}) a ${txAm(t5[t5.length - 1].am)}` : "")}
-    ${kpiBox("Menor taxa", menor ? txAm(menor.am) : "—", menor ? "% a.m." : "", menor ? esc(txNomeI(menor.i)) : "", "flat", menor ? `maior: ${txAm(LL[N - 1].am)} (${esc(txNomeI(LL[N - 1].i))})` : "")}</div>`;
+    ${kpiBox("5 maiores bancos", t5.length ? txAm(median(t5.map(x => x.am))) : "—", t5.length ? "% a.m." : "", t5.length ? `mediana de ${t5.length} ${t5.length === 1 ? "taxa" : "taxas"} do grupo` : "nenhum informou", "flat", t5.length ? `de ${txAm(t5[0].am)} a ${txAm(t5[t5.length - 1].am)}` : "")}
+    ${kpiBox("Menor taxa", menor ? txAm(menor.am) : "—", menor ? "% a.m." : "", menor ? esc(txNomeI(menor.i)) : "", "flat", menor ? `maior ${txAm(LL[N - 1].am)} · ${esc(txNomeI(LL[N - 1].i))}` : "")}</div>`;
   const avs = LL.filter(x => x.dest && txAtip(x.am, md));
   const aviso = avs.length ? `<div class="aviso"><b>Taxa atípica.</b> ${avs.map(x => `${esc(txNomeI(x.i))}: ${txAm(x.am)}% ao mês, contra a mediana de ${txAm(md)}%`).join("; ")}. O valor é o publicado pelo Banco Central, mas fica muito longe das demais instituições e pode refletir poucas operações no período ou um registro com condição especial. Use com cautela.</div>` : "";
   const falta = INSTG && !fI.length ? faixaInst({ i: null, falta: "sem taxa nesta base: cooperativas singulares e instituições que não informam taxas ao Banco Central ficam de fora", mostra: "o mercado com o Banco Sicoob em destaque" })
@@ -4024,8 +4026,8 @@ function txCorpo(j, m) {
   const dest = LL.filter(x => x.dest).map(x => ({ name: `${x.p}ª · ${txNomeI(x.i)}`.slice(0, 32), v: x.am, c: x.c, sel: x.sel || TX.inst[x.i].k === "bancosicoob", lbl: `${txAm(x.am)}%${txAtip(x.am, md) ? " ⚠" : ""}` }));
   const g1 = block("Destaques contra a mediana", `% ao mês · ${esc(perTxt)}`, hbars(dest.concat([{ name: `Mediana · ${N} instituições`, v: md, c: css("--grafite"), sel: true, lbl: `${txAm(md)}%` }]).sort((a, b) => a.v - b.v), { L: 210, rowH: 23, fmt: v => nf(v, 2), label: "Taxas dos destaques" }),
     `Posição no ranking do Banco Central (1ª = menor taxa). 5 maiores bancos, digitais, Banco Sicoob e Banco Sicredi, com todos os CNPJ do grupo que informaram taxa. ${txLk()}`);
-  const g2 = block(`Dispersão · ${esc(txModNome(m))}`, `Cada ponto é uma instituição · % ao mês · ${esc(perTxt)}`, txRegua(LL.map(x => ({ ...x, lbl: x.dest ? txNomeI(x.i).replace(/ (Financiamentos|Holding|Consignado|Unibanco)$/, "") : "" })), { label: "Dispersão das taxas" }),
-    `Faixa cinza: metade central das instituições (do 1º ao 3º quartil). Taxas acima de ${nf(quant(vs, 0.97) * 1.15, 1)}% ficam encostadas na borda direita.`);
+  const g2 = block(`Dispersão · ${esc(txModNome(m))}`, `Cada ponto é uma instituição · % ao mês · ${esc(perTxt)}`, txRegua(LL.map(x => ({ ...x, lbl: ["sicoob", "sicredi"].includes(TX.inst[x.i].g) || x.sel ? txNomeI(x.i) : "" })), { label: "Dispersão das taxas" }),
+    `Faixa cinza: metade central das instituições (do 1º ao 3º quartil). Pontos coloridos: 5 maiores bancos e digitais, com as cores da legenda; com nome, Banco Sicoob, Banco Sicredi e a instituição escolhida. Taxas acima de ${nf(quant(vs, 0.97) * 1.15, 1)}% ficam encostadas na borda direita.`);
   // evolução
   const nJ = { "2a": 25, "5a": 61, "tudo": 1e4 }[txs_.jan] || 61, corta = (p) => p.slice(-nJ);
   const linhas = [{ name: "Mediana", pts: corta(txQuant(j, 0.5)), c: css("--grafite"), w: 3 }, { name: "1º quartil", pts: corta(txQuant(j, 0.25)), c: css("--grafite-2"), w: 1.2, dash: "3 3" }, { name: "3º quartil", pts: corta(txQuant(j, 0.75)), c: css("--grafite-2"), w: 1.2, dash: "3 3" }];
@@ -4044,10 +4046,10 @@ function txCorpo(j, m) {
     return { k, m: x, am: y.am, aa: y.aa, p: y.p, n: Lk.length, md: mk, d: y.am - mk, dr: mk ? (y.am / mk - 1) * 100 : null, pc: txPctl(Lk, y), v12: a == null ? null : y.am - a, at: txAtip(y.am, mk) }; }).filter(Boolean)
     .sort((a, b) => a.m.seg.localeCompare(b.m.seg) || txModCurto(a.m).localeCompare(txModCurto(b.m), "pt-BR"));
   const qCor = TX.inst[qI]?.g ? txCor(TX.inst[qI]) : css("--ink");
-  const qd = linQ.length ? `<div class="grid2">${block(`${esc(qN)} contra a mediana`, `% acima (+) ou abaixo (−) da mediana de cada modalidade · período mais recente`, divergingBars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.dr, c: x.dr <= 0 ? cor("#1B7A3E") : cor("#B42318"), sel: x.k === j })), { L: 190, rowH: 22, label: "Distância da mediana" }),
+  const qd = linQ.length ? `<div class="grid2">${block(`Contra a mediana · ${esc(qN)}`, `% acima (+) ou abaixo (−) da mediana de cada modalidade · período mais recente`, divergingBars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.dr, c: x.dr <= 0 ? cor("#1B7A3E") : cor("#B42318"), sel: x.k === j })), { L: 190, rowH: 22, pad: 1.45, label: "Distância da mediana" }),
       `Verde: taxa abaixo da mediana do mercado. Vermelho: acima. Barras cortadas em ±80%. ${linQ.some(x => x.at) ? "⚠ marca taxa atípica." : ""}`)}
-    ${block(`Posição de ${esc(qN)} por modalidade`, "Percentil · 0 = menor taxa do mercado", hbars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.pc, c: qCor, sel: x.k === j, lbl: `${x.p}ª/${x.n}${x.at ? " ⚠" : ""}` })), { L: 220, rowH: 22, fmt: v => nf(v, 0), label: "Percentil por modalidade" }), "Rótulo: posição e número de instituições que informaram taxa.")}</div>
-    <section class="block"><header><div class="eyebrow">Período mais recente de cada modalidade · ${esc(txPer({ fonte: "D" }))} · imobiliário ${ym(TX.meta.imob)}</div><h3>Quadro de ${esc(qN)} em todas as modalidades</h3></header>
+    ${block(`Posição por modalidade · ${esc(qN)}`, "Percentil · 0 = menor taxa do mercado", hbars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.pc, c: qCor, sel: x.k === j, lbl: `${x.p}ª/${x.n}${x.at ? " ⚠" : ""}` })), { L: 220, rowH: 22, fmt: v => nf(v, 0), label: "Percentil por modalidade" }), "Rótulo: posição e número de instituições que informaram taxa.")}</div>
+    <section class="block"><header><div class="eyebrow">Período mais recente de cada modalidade · ${esc(txPer({ fonte: "D" }))} · imobiliário ${ym(TX.meta.imob)}</div><h3>Todas as modalidades · ${esc(qN)}</h3></header>
     <div class="tbl-wrap"><table><thead><tr><th>Modalidade</th><th class="num">% a.m.</th><th class="num">% a.a.</th><th class="num">Posição</th><th class="num">Mediana</th><th class="num">Distância, p.p.</th><th class="num">12 meses, p.p.</th></tr></thead><tbody>
     ${linQ.map(x => `<tr${x.k === j ? ' class="selp"' : ""}><td>${esc(txModNome(x.m))}<small>${x.m.seg === "PF" ? "Pessoa física" : "Pessoa jurídica"}${x.m.fonte === "M" ? " · mensal" : ""}</small></td><td class="num"><b>${txAm(x.am)}</b>${x.at ? " ⚠" : ""}</td><td class="num">${nf(x.aa, 2)}</td><td class="num">${x.p}ª de ${x.n}</td><td class="num">${txAm(x.md)}</td><td class="num ${cls(-x.d)}">${sgn(x.d, 2, "")}</td><td class="num ${cls(-(x.v12 ?? 0))}">${x.v12 == null ? "—" : sgn(x.v12, 2, "")}</td></tr>`).join("")}</tbody></table></div>
     <div class="meta">Distância: taxa da instituição menos a mediana do mercado, em pontos percentuais ao mês. 12 meses: diferença para a taxa da instituição na semana inicial do mesmo mês do ano anterior (no imobiliário, o mesmo mês do ano anterior). ${linQ.some(x => x.at) ? "⚠ taxa atípica: abaixo de um quarto ou acima de quatro vezes a mediana. " : ""}${txLk()}</div></section>`
@@ -4069,7 +4071,7 @@ function txTabela(j, m, LL, md, per, perTxt) {
       <div class="rank-tools"><div class="fgroup"><span class="flabel">Ordenar por</span><div class="seg">${[["am", "Taxa"], ["v12", "Variação em 12 meses"]].map(([k, n]) => `<button type="button" data-txord="${k}" aria-pressed="${key === k}">${n}</button>`).join("")}</div></div>
       <input id="txbusca" type="search" placeholder="Buscar por nome ou CNPJ" value="${esc(txs_.busca)}" aria-label="Buscar instituição"></div>
       <div class="tbl-wrap"><table><thead><tr><th class="num">Posição</th><th>Instituição</th><th class="num">% a.m.</th><th class="num">% a.a.</th><th class="num">Mediana, p.p.</th><th class="num">${ma ? ym(ma) : "Um ano antes"}</th><th class="num">12 meses, p.p.</th></tr></thead><tbody>
-      ${pinaLinha(L, sh, x => x.sel, (x, k, c) => `<tr${c || x.sel ? ` class="${c || "selp"}"` : ""}><td class="num">${x.p}ª</td><td><div class="inst-name"><span class="dot" style="background:${x.dest ? x.c : css("--grafite-2")}"></span><span>${P && P.inst.some(y => y.id === x.id) ? linkFicha(x.id, esc(x.curto)) : esc(x.curto)}<small>${esc(x.nome)}${x.grp ? " · " + esc(x.grp) : ""}</small></span></div></td>
+      ${pinaLinha(L, sh, x => x.sel, (x, k, c) => `<tr${c || x.sel ? ` class="${c || "selp"}"` : ""}><td class="num">${x.p}ª</td><td><div class="inst-name"><span class="dot" style="background:${x.dest ? x.c : css("--grafite-2")}"></span><span>${TX.inst[x.i].id || (P && P.inst.some(y => y.id === x.id)) ? linkFicha(x.id, esc(x.curto)) : esc(x.curto)}<small>${esc(x.nome)}${x.grp ? " · " + esc(x.grp) : ""}</small></span></div></td>
         <td class="num"><b>${txAm(x.am)}</b>${txAtip(x.am, md) ? " ⚠" : ""}</td><td class="num">${nf(x.aa, 2)}</td><td class="num ${cls(-(x.d ?? 0))}">${sgn(x.d, 2, "")}</td><td class="num">${txAm(x.a)}</td><td class="num ${cls(-(x.v12 ?? 0))}">${x.v12 == null ? "—" : sgn(x.v12, 2, "")}</td></tr>`)}</tbody></table></div>
       ${L.length > 25 && !q ? `<button class="linkbtn" id="txmore" type="button">${txs_.all ? "Mostrar só as 25 primeiras" : `Mostrar todas as ${L.length}`}</button>` : ""}
       <div class="meta">Posição do Banco Central no período (1ª = menor taxa; nos meses anteriores, calculada pelo painel na mesma regra). Taxa ao ano como publicada; nos meses anteriores, equivalente composta da taxa ao mês. ${ma ? `Comparação com ${m.fonte === "M" ? ym(ma) : `a semana inicial de ${ym(ma)}`}.` : ""} ⚠ taxa atípica: abaixo de um quarto ou acima de quatro vezes a mediana. ${txLk()}</div>`;
@@ -4084,7 +4086,7 @@ function txNotas() {
     <p><b>Posição.</b> Ordem crescente da taxa: a 1ª é a menor. No período mais recente, a posição é a do Banco Central. Nos meses anteriores, o painel ordena as taxas do mesmo jeito. O percentil leva a posição para uma escala de 0 a 100, que permite comparar modalidades com números diferentes de instituições.</p>
     <p><b>Cooperativismo.</b> As cooperativas singulares não entram nesta base. Aparecem o Banco Sicoob e o Banco Cooperativo Sicredi, que são os bancos dos sistemas: as taxas são das operações feitas pelos bancos, não pelas cooperativas.</p>
     <p><b>Fora da fonte.</b> Crédito rural, BNDES e outros repasses, e as modalidades sem taxa de mercado. Pós-fixado: a taxa depende do indexador (CDI, TR, IPCA ou moeda estrangeira); compare só dentro da mesma modalidade.</p>
-    <p><b>Taxa atípica.</b> Abaixo de um quarto ou acima de quatro vezes a mediana da modalidade no período, marcada com ⚠. O valor é o publicado; pode vir de poucas operações ou de condição especial. Exemplo: a conta garantida prefixada do Banco Sicoob saiu com 0,13% ao mês na semana inicial de nov/26 e 0,06% na de dez/26, quando a mediana do mercado estava perto de 3,8% e 3,5%; na janela de 04 a 10/12/2026, voltou a 1,88%.</p>
+    <p><b>Taxa atípica.</b> Abaixo de um quarto ou acima de quatro vezes a mediana da modalidade no período, marcada com ⚠. O valor é o publicado; pode vir de poucas operações ou de condição especial. Exemplo: a conta garantida prefixada do Banco Sicoob saiu com ${nf(0.13, 2)}% ao mês na semana inicial de ${ym("2026-11")} e ${nf(0.06, 2)}% na de ${ym("2026-12")}, quando a mediana do mercado estava perto de ${nf(3.8, 1)}% e ${nf(3.5, 1)}%; na janela de 04 a 10/12/2026, voltou a ${nf(1.88, 2)}%.</p>
     <p><b>Grupos.</b> 5 maiores bancos e digitais com todos os CNPJ do grupo que informam taxa (ex.: Bradesco, Bradesco Financiamentos e Bradescard). Cada CNPJ tem a própria posição no ranking. O filtro Instituição usa o conglomerado da Ficha.</p>
   </div></section>`;
 }
