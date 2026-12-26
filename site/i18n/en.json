@@ -2081,5 +2081,7 @@
 "Imobiliário, regulado IPCA": "Mortgage, regulated IPCA",
 "{n}% a.m.": "{n}% p.m.",
 "{n}ª": "#{n}",
-"Faixa cinza: metade central das instituições (do {n}º ao {n}º quartil). Pontos coloridos: {n} maiores bancos e digitais, com as cores da legenda; com nome, Banco Sicoob, Banco Sicredi e a instituição escolhida. Taxas acima de {n}% ficam encostadas na borda direita.": "Grey band: middle half of the institutions ({n}st to {n}rd quartile). Coloured dots: {n} largest banks and digital banks, with the legend colours; named, Banco Sicoob, Banco Sicredi and the chosen institution. Rates above {n}% are pinned to the right edge."
+"Faixa cinza: metade central das instituições (do {n}º ao {n}º quartil). Pontos coloridos: {n} maiores bancos e digitais, com as cores da legenda; com nome, Banco Sicoob, Banco Sicredi e a instituição escolhida. Taxas acima de {n}% ficam encostadas na borda direita.": "Grey band: middle half of the institutions ({n}st to {n}rd quartile). Coloured dots: {n} largest banks and digital banks, with the legend colours; named, Banco Sicoob, Banco Sicredi and the chosen institution. Rates above {n}% are pinned to the right edge.",
+"{n}% a.a.": "{n}% p.a.",
+"{n}% a.a. · ⚠ taxa atípica": "{n}% p.a. · ⚠ atypical rate"
 }

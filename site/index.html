@@ -3933,6 +3933,7 @@ const txDd = (iso) => { const [y, mm, d] = iso.split("-"); return EN() ? `${MES_
 const txJan = (a, b) => EN() ? `${txDd(a)} to ${txDd(b)}, ${b.slice(0, 4)}` : `${txDd(a)} a ${dmy(b)}`;
 const txAa = (am) => am == null ? null : (Math.pow(1 + am / 100, 12) - 1) * 100;          // só para a série; no ranking vale o ao ano publicado
 const txAm = (v) => v == null ? "—" : nf(v, 2);
+const txUm = () => EN() ? "% p.m." : "% a.m.";
 const txPer = (m) => m.fonte === "M" ? ym(TX.meta.imob) : txJan(TX.meta.ult[0], TX.meta.ult[1]);
 const txLk = () => `<a href="${esc(TX.meta.url)}" target="_blank" rel="noopener">Taxas de juros de operações de crédito, Banco Central</a>`;
 // instituição do filtro comum: conglomerado (bancos grandes, vários CNPJ) ou o próprio CNPJ de 8 dígitos
@@ -4012,12 +4013,12 @@ function txCorpo(j, m) {
   const dMd = (x) => x && md ? x.am - md : null;
   // indicadores
   const kSic = ach("bancosicoob")[0], kSic2 = ach("bancosicredi")[0], t5 = LL.filter(x => TX.inst[x.i].g === "top5"), dg = LL.filter(x => TX.inst[x.i].g === "digitais"), menor = LL[0];
-  const box = (n, x, extra) => kpiBox(esc(n), x ? txAm(x.am) : "—", x ? "% a.m." : "", x ? `${pos(x)} · ${sgn(dMd(x), 2, " p.p.")} da mediana` : "sem taxa no período", x ? cls(-(dMd(x) ?? 0)) : "flat", x ? `${nf(x.aa, 2)}% a.a.${txAtip(x.am, md) ? " · ⚠ taxa atípica" : ""}${extra || ""}` : "");
+  const box = (n, x, extra) => kpiBox(esc(n), x ? txAm(x.am) : "—", x ? txUm() : "", x ? `${pos(x)} · ${sgn(dMd(x), 2, " p.p.")} da mediana` : "sem taxa no período", x ? cls(-(dMd(x) ?? 0)) : "flat", x ? `${nf(x.aa, 2)}% a.a.${txAtip(x.am, md) ? " · ⚠ taxa atípica" : ""}${extra || ""}` : "");
   const fx = achou.length && !["sicoob", "sicredi"].includes(TX.inst[achou[0]].g) ? um(achou[0]) : null;
-  const kp = `<div class="kpis">${kpiBox("Mediana do mercado", txAm(md), "% a.m.", `${N} instituições`, "flat", `${nf(txAa(md), 2)}% a.a. equivalente · faixa central ${txAm(q1)} a ${txAm(q3)}`)}
+  const kp = `<div class="kpis">${kpiBox("Mediana do mercado", txAm(md), txUm(), `${N} instituições`, "flat", `${nf(txAa(md), 2)}% a.a. equivalente · faixa central ${txAm(q1)} a ${txAm(q3)}`)}
     ${fx ? box(TX.inst[fx.i].curto, fx) : ""}${box("Banco Sicoob", kSic)}${box("Banco Sicredi", kSic2)}
-    ${kpiBox("5 maiores bancos", t5.length ? txAm(median(t5.map(x => x.am))) : "—", t5.length ? "% a.m." : "", t5.length ? `mediana de ${t5.length} ${t5.length === 1 ? "taxa" : "taxas"} do grupo` : "nenhum informou", "flat", t5.length ? `de ${txAm(t5[0].am)} a ${txAm(t5[t5.length - 1].am)}` : "")}
-    ${kpiBox("Menor taxa", menor ? txAm(menor.am) : "—", menor ? "% a.m." : "", menor ? esc(txNomeI(menor.i)) : "", "flat", menor ? `maior ${txAm(LL[N - 1].am)} · ${esc(txNomeI(LL[N - 1].i))}` : "")}</div>`;
+    ${kpiBox("5 maiores bancos", t5.length ? txAm(median(t5.map(x => x.am))) : "—", t5.length ? txUm() : "", t5.length ? `mediana de ${t5.length} ${t5.length === 1 ? "taxa" : "taxas"} do grupo` : "nenhum informou", "flat", t5.length ? `de ${txAm(t5[0].am)} a ${txAm(t5[t5.length - 1].am)}` : "")}
+    ${kpiBox("Menor taxa", menor ? txAm(menor.am) : "—", menor ? txUm() : "", menor ? esc(txNomeI(menor.i)) : "", "flat", menor ? `maior ${txAm(LL[N - 1].am)} · ${esc(txNomeI(LL[N - 1].i))}` : "")}</div>`;
   const avs = LL.filter(x => x.dest && txAtip(x.am, md));
   const aviso = avs.length ? `<div class="aviso"><b>Taxa atípica.</b> ${avs.map(x => `${esc(txNomeI(x.i))}: ${txAm(x.am)}% ao mês, contra a mediana de ${txAm(md)}%`).join("; ")}. O valor é o publicado pelo Banco Central, mas fica muito longe das demais instituições e pode refletir poucas operações no período ou um registro com condição especial. Use com cautela.</div>` : "";
   const falta = INSTG && !fI.length ? faixaInst({ i: null, falta: "sem taxa nesta base: cooperativas singulares e instituições que não informam taxas ao Banco Central ficam de fora", mostra: "o mercado com o Banco Sicoob em destaque" })
@@ -4044,7 +4045,7 @@ function txCorpo(j, m) {
   const qI = foco >= 0 ? foco : iSic, qN = txNomeI(qI);
   const linQ = TX.mods.map((x, k) => { const Lk = txLista(k, "ult"), y = Lk.find(z => z.i === qI); if (!y) return null; const mk = median(Lk.map(z => z.am)), a = txValAnt(k, qI, "ult");
     return { k, m: x, am: y.am, aa: y.aa, p: y.p, n: Lk.length, md: mk, d: y.am - mk, dr: mk ? (y.am / mk - 1) * 100 : null, pc: txPctl(Lk, y), v12: a == null ? null : y.am - a, at: txAtip(y.am, mk) }; }).filter(Boolean)
-    .sort((a, b) => a.m.seg.localeCompare(b.m.seg) || txModCurto(a.m).localeCompare(txModCurto(b.m), "pt-BR"));
+    .sort((a, b) => a.m.seg.localeCompare(b.m.seg) || txModNome(a.m).localeCompare(txModNome(b.m), "pt-BR"));
   const qCor = TX.inst[qI]?.g ? txCor(TX.inst[qI]) : css("--ink");
   const qd = linQ.length ? `<div class="grid2">${block(`Contra a mediana · ${esc(qN)}`, `% acima (+) ou abaixo (−) da mediana de cada modalidade · período mais recente`, divergingBars(linQ.map(x => ({ name: `${x.m.seg} · ${txModCurto(x.m)}`, v: x.dr, c: x.dr <= 0 ? cor("#1B7A3E") : cor("#B42318"), sel: x.k === j })), { L: 190, rowH: 22, pad: 1.45, label: "Distância da mediana" }),
       `Verde: taxa abaixo da mediana do mercado. Vermelho: acima. Barras cortadas em ±80%. ${linQ.some(x => x.at) ? "⚠ marca taxa atípica." : ""}`)}
