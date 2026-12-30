@@ -13,11 +13,11 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  # o pacote do site é montado num job e publicado em outro (modelo oficial do GitHub Pages):
+  # com os dois no mesmo job, o deploy procurava o pacote antes de o GitHub registrá-lo
+  # ("No artifacts named github-pages were found"), o que derrubou a publicação em 21, 23 e 29/12
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,5 +31,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
