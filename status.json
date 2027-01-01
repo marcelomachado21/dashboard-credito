@@ -1,0 +1,143 @@
+{
+ "verificado_em": "2027-01-01T16:41:00+00:00",
+ "forcado": false,
+ "segundos": 531,
+ "bases": {
+  "safra": {
+   "segundos": 1,
+   "saida": "",
+   "verificado": "2027-01-01",
+   "situacao": "falhou",
+   "motivo": "urllib.error.HTTPError: HTTP Error 404: Not Found",
+   "ref": "2026-11-30"
+  },
+  "safra_c": {
+   "segundos": 1,
+   "saida": "",
+   "verificado": "2027-01-01",
+   "situacao": "falhou",
+   "motivo": "urllib.error.HTTPError: HTTP Error 404: Not Found",
+   "ref": "2026-11-30"
+  },
+  "safra_l": {
+   "segundos": 1,
+   "saida": "",
+   "verificado": "2027-01-01",
+   "situacao": "falhou",
+   "motivo": "urllib.error.HTTPError: HTTP Error 404: Not Found",
+   "ref": "2026-11-30"
+  },
+  "reneg": {
+   "segundos": 7,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg_c": {
+   "segundos": 3,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "reneg_l": {
+   "segundos": 2,
+   "saida": "{\"reneg\": \"sem mudan\\u00e7a\", \"ref\": \"2026-11-30\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-11-30"
+  },
+  "risco": {
+   "segundos": 258,
+   "saida": "{\"risco\": \"sem mudan\\u00e7a\", \"refs\": {\"scr\": \"2026-10\", \"cosif\": \"2026-09\", \"ifd\": \"2026-09\"}}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": {
+    "scr": "2026-10",
+    "cosif": "2026-09",
+    "ifd": "2026-09"
+   }
+  },
+  "posicao": {
+   "segundos": 176,
+   "saida": "{\"posicao\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "historico": {
+   "segundos": 1,
+   "saida": "{\"historico\": \"sem mudan\\u00e7a\", \"ref\": \"2026-06\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-06"
+  },
+  "clientes": {
+   "segundos": 3,
+   "saida": "{\"clientes\": \"sem mudança\", \"ref\": \"2026-08\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-08"
+  },
+  "resultados": {
+   "segundos": 19,
+   "saida": "{\"resultados\": \"sem mudan\\u00e7a\", \"ref\": \"2026-09\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-09"
+  },
+  "carteira": {
+   "segundos": 47,
+   "saida": "{\"carteira\": \"sem mudan\\u00e7a\", \"refs\": {\"sgs\": \"2026-11\", \"cosif\": \"2026-09\"}}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": {
+    "sgs": "2026-11",
+    "cosif": "2026-09"
+   }
+  },
+  "focus": {
+   "segundos": 2,
+   "saida": "{\"focus\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-24\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-12-24"
+  },
+  "cambio": {
+   "segundos": 1,
+   "saida": "{\"cambio\": \"sem mudan\\u00e7a\", \"ref\": \"2026-12-31\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-12-31"
+  },
+  "taxas": {
+   "segundos": 6,
+   "saida": "{\"taxas\": \"sem mudança\", \"ult\": \"2026-12-16\", \"imob\": \"2026-11\"}",
+   "verificado": "2027-01-01",
+   "situacao": "sem mudança",
+   "ref": "2026-12-16"
+  },
+  "territorio": {
+   "segundos": 1446,
+   "saida": "{\"territorio\": \"2026-11\", \"ufs_ok\": 27, \"ufs_mantidas\": [], \"linhas\": 1600927}",
+   "verificado": "2026-12-29",
+   "situacao": "atualizado",
+   "ref": "2026-11"
+  },
+  "concentracao": {
+   "segundos": 733,
+   "saida": "concentração: 48 documentos nesta rodada (48 com erro), 48 pendentes, ref 2026-06, 12 min · {'2025-12': {'ok': 482, 'sem_tabela': 100, 'conferir': 55, 'sem_texto': 87, 'erro': 16, 'pendente': 323}, '2026-06': {'conferir': 70, 'ok': 516, 'sem_tabela': 116, 'sem_texto': 15, 'erro': 23, 'pendente': 323",
+   "verificado": "2026-12-26",
+   "situacao": "atualizado",
+   "ref": "2026-06",
+   "alerta": "carga em andamento: 48 documentos ainda não consultados"
+  },
+  "cadastro": {
+   "situacao": "alerta",
+   "ref": "2027-01-01",
+   "motivo": "31 cooperativas vieram sem central de filiação no cadastro do BC desde 13/11/2026, com a central anterior em funcionamento; vale a filiação anterior"
+  }
+ },
+ "ultima_atualizacao": "2027-01-01"
+}
